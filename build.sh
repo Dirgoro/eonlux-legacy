@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # EonLux Legacy - Script Principal de Compilacao da ISO (live-build)
-# Base: Debian 13 (Trixie) amd64 | Foco: Hardware Legado (1 GB - 2 GB RAM)
+# Base: Debian 13 (Trixie) amd64 + XFCE | Foco: Hardware Legado (1 GB - 2 GB RAM)
 # ==============================================================================
 
 set -euo pipefail
@@ -12,8 +12,6 @@ DEBIAN_SUITE="trixie"
 ARCH="amd64"
 FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
 FINAL_SHA256="${FINAL_ISO}.sha256"
-
-export LB_CONTENTS="false"
 
 cleanup_on_error() {
     local exit_code=$?
@@ -43,7 +41,7 @@ deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free n
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
-# 3. Configura o live-build para Debian Trixie amd64 (BIOS/UEFI hibrido + leveza)
+# 3. Configura o live-build para Debian Trixie amd64
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -66,15 +64,6 @@ lb config \
     --iso-application "EonLux Legacy" \
     --iso-publisher "EonLux Project" \
     --iso-volume "EONLUX_LEGACY"
-
-# Desativa explicitamente o download/geracao de Contents no config/binary se presente
-if [ -f "config/binary" ]; then
-    if grep -q '^LB_CONTENTS=' config/binary; then
-        sed -i 's/^LB_CONTENTS=.*/LB_CONTENTS="false"/' config/binary
-    else
-        echo 'LB_CONTENTS="false"' >> config/binary
-    fi
-fi
 
 # 4. Inicia a construcao da imagem ISO
 echo "[INFO] Iniciando compilacao da ISO..."
