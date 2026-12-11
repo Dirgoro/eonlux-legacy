@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook Live Greeter (015)
+# Impede o autologin automatico do live-config para exibir a 2a tela
+# personalizada (LightDM GTK Greeter) antes de carregar o desktop XFCE.
+# ==============================================================================
+
+set -euo pipefail
+
+mkdir -p /etc/live/config.conf.d
+cat <<'EOF' > /etc/live/config.conf.d/10-eonlux-no-autologin.conf
+LIVE_CONFIG_NOCOMPONENTS="lightdm"
+EOF
+
+echo "[OK] Autologin do live-config desativado para exibicao do LightDM."
