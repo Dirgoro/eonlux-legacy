@@ -1,0 +1,135 @@
+// ==============================================================================
+// EonLux Legacy - Script Visual do Plymouth (eonlux-legacy.script)
+// Fundo azul-marinho escuro + detalhes brancos + linhas na superior direita e
+// inferior esquerda + esferas ciano percorrendo de fora para o centro.
+// ==============================================================================
+
+Window.SetBackgroundTopColor(0.027, 0.067, 0.125);      // #071120
+Window.SetBackgroundBottomColor(0.047, 0.106, 0.200);   // #0c1b33
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+cx = screen_w / 2;
+cy = screen_h / 2;
+
+// 1. Logo central (carrega eonlux-legacy-logo.png se existir no tema ou em branding)
+logo_image = Image("eonlux-legacy-logo.png");
+if (!logo_image) {
+    logo_image = Image("/etc/eonlux/branding/eonlux-legacy-logo.png");
+}
+if (logo_image) {
+    logo_w = Math.Min(160, Math.Int(screen_w * 0.16));
+    logo_scaled = logo_image.Scale(logo_w, logo_w);
+    logo_sprite = Sprite(logo_scaled);
+    logo_sprite.SetPosition(cx - (logo_w / 2), cy - (logo_w / 2) - 10, 20);
+}
+
+// 2. Funcao auxiliar para criar uma esfera ciano (#00e5ff) com halo suave
+fun make_cyan_sphere(radius) {
+    size = radius * 2 + 6;
+    img = Image(size, size);
+    mid = size / 2.0;
+
+    for (y = 0; y < size; y++) {
+        for (x = 0; x < size; x++) {
+            dx = x - mid;
+            dy = y - mid;
+            dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist <= radius) {
+                // Nucleo ciano vibrante (#00e5ff)
+                img.SetPixel(x, y, 0.0, 0.898, 1.0, 1.0);
+            } else if (dist <= radius + 2.5) {
+                // Halo suave em ciano claro / branco
+                alpha = 1.0 - ((dist - radius) / 2.5);
+                img.SetPixel(x, y, 0.55, 0.96, 1.0, alpha * 0.55);
+            } else {
+                img.SetPixel(x, y, 0.0, 0.0, 0.0, 0.0);
+            }
+        }
+    }
+    return img;
+}
+
+// 3. Funcao auxiliar para desenhar uma linha tracejada/marcada entre dois pontos
+fun draw_marked_line(x1, y1, x2, y2, step_px, r, g, b, a) {
+    dx = x2 - x1;
+    dy = y2 - y1;
+    len = Math.Sqrt(dx * dx + dy * dy);
+    if (len <= 0) return;
+
+    steps = Math.Int(len / step_px);
+    dot_img = Image(4, 4);
+    for (py = 0; py < 4; py++) {
+        for (px = 0; px < 4; px++) {
+            dot_img.SetPixel(px, py, r, g, b, a);
+        }
+    }
+
+    for (i = 0; i <= steps; i++) {
+        t = (i * 1.0) / (steps > 0 ? steps : 1);
+        px = x1 + dx * t;
+        py = y1 + dy * t;
+        sp = Sprite(dot_img);
+        sp.SetPosition(px - 2, py - 2, 5);
+    }
+}
+
+// 4. Coordenadas das duas linhas:
+//    - Linha superior direita: da borda superior direita em direcao ao centro-superior
+tr_start_x = screen_w - 24;
+tr_start_y = Math.Int(screen_h * 0.18);
+tr_end_x   = cx + Math.Int(screen_w * 0.08);
+tr_end_y   = cy - Math.Int(screen_h * 0.06);
+
+//    - Linha inferior esquerda: da borda inferior esquerda em direcao ao centro-inferior
+bl_start_x = 24;
+bl_start_y = screen_h - Math.Int(screen_h * 0.18);
+bl_end_x   = cx - Math.Int(screen_w * 0.08);
+bl_end_y   = cy + Math.Int(screen_h * 0.06);
+
+// Desenha as linhas marcadas em branco/gelo suave
+draw_marked_line(tr_start_x, tr_start_y, tr_end_x, tr_end_y, 7, 0.92, 0.96, 1.0, 0.75);
+draw_marked_line(bl_start_x, bl_start_y, bl_end_x, bl_end_y, 7, 0.92, 0.96, 1.0, 0.75);
+
+// 5. Esferas ciano percorrendo cada linha em tempos diferentes (de fora para o centro)
+sphere_tr_1_img = make_cyan_sphere(6);
+sphere_tr_2_img = make_cyan_sphere(4);
+sphere_bl_1_img = make_cyan_sphere(6);
+sphere_bl_2_img = make_cyan_sphere(4);
+
+sp_tr_1 = Sprite(sphere_tr_1_img);
+sp_tr_2 = Sprite(sphere_tr_2_img);
+sp_bl_1 = Sprite(sphere_bl_1_img);
+sp_bl_2 = Sprite(sphere_bl_2_img);
+
+tick = 0.0;
+
+fun refresh_callback() {
+    tick += 0.016;
+
+    // Esfera 1 da linha superior direita (ciclo mais rapido, fase 0.0)
+    t_tr1 = (tick * 0.55) % 1.0;
+    x_tr1 = tr_start_x + (tr_end_x - tr_start_x) * t_tr1;
+    y_tr1 = tr_start_y + (tr_end_y - tr_start_y) * t_tr1;
+    sp_tr_1.SetPosition(x_tr1 - 9, y_tr1 - 9, 12);
+
+    // Esfera 2 da linha superior direita (ciclo mais cadenciado, defasada em 0.5)
+    t_tr2 = ((tick * 0.35) + 0.5) % 1.0;
+    x_tr2 = tr_start_x + (tr_end_x - tr_start_x) * t_tr2;
+    y_tr2 = tr_start_y + (tr_end_y - tr_start_y) * t_tr2;
+    sp_tr_2.SetPosition(x_tr2 - 7, y_tr2 - 7, 11);
+
+    // Esfera 1 da linha inferior esquerda (velocidade intermediaria, fase 0.2)
+    t_bl1 = ((tick * 0.45) + 0.2) % 1.0;
+    x_bl1 = bl_start_x + (bl_end_x - bl_start_x) * t_bl1;
+    y_bl1 = bl_start_y + (bl_end_y - bl_start_y) * t_bl1;
+    sp_bl_1.SetPosition(x_bl1 - 9, y_bl1 - 9, 12);
+
+    // Esfera 2 da linha inferior esquerda (ciclo mais lento, defasada em 0.7)
+    t_bl2 = ((tick * 0.28) + 0.7) % 1.0;
+    x_bl2 = bl_start_x + (bl_end_x - bl_start_x) * t_bl2;
+    y_bl2 = bl_start_y + (bl_end_y - bl_start_y) * t_bl2;
+    sp_bl_2.SetPosition(x_bl2 - 7, y_bl2 - 7, 11);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
