@@ -1,0 +1,12 @@
+# ==============================================================================
+# EonLux Legacy - Descritor do Tema Plymouth (1a Tela de Loading)
+# ==============================================================================
+
+[Plymouth Theme]
+Name=EonLux Legacy
+Description=Tela de carregamento EonLux Legacy com linhas diagonais e esferas ciano
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/eonlux-legacy
+ScriptFile=/usr/share/plymouth/themes/eonlux-legacy/eonlux-legacy.script
