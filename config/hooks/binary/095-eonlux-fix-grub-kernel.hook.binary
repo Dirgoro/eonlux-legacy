@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook Binario do GRUB2 (095)
+# Ajusta tema centralizado, deteccao dinamica de kernel/initrd e 'quiet splash'
+# na arvore binaria gerada pelo live-build antes da criacao da ISO.
+# ==============================================================================
+
+set -euo pipefail
+
+GRUB_BASE_DIR="boot/grub"
+THEME_SRC="config/includes.chroot/etc/eonlux/grub/theme.txt"
+THEME_DEST_DIR="${GRUB_BASE_DIR}/themes/eonlux-legacy"
+
+# 1. Verifica se a estrutura do GRUB existe na arvore binaria atual
+if [ ! -d "$GRUB_BASE_DIR" ]; then
+    echo "[AVISO] Diretorio $GRUB_BASE_DIR nao encontrado; ignorando hook GRUB."
+    exit 0
+fi
+
+# 2. Copia o tema centralizado e eventuais assets para o diretorio do GRUB na ISO
+mkdir -p "$THEME_DEST_DIR"
+if [ -f "$THEME_SRC" ]; then
+    cp -f "$THEME_SRC" "${THEME_DEST_DIR}/theme.txt"
+fi
+
+if [ -d "config/includes.chroot/etc/eonlux/grub/assets" ]; then
+    cp -rf config/includes.chroot/etc/eonlux/grub/assets/* "${THEME_DEST_DIR}/" 2>/dev/null || true
+fi
+
+# 3. Localiza dinamicamente kernels (vmlinuz*) e initrds (initrd*) presentes na midia
+mapfile -t KERNELS < <(find boot -maxdepth 3 -type f -name 'vmlinuz*' | sort -V)
+mapfile -t INITRDS < <(find boot -maxdepth 3 -type f -name 'initrd*' | sort -V)
+
+if [ "${#KERNELS[@]}" -eq 0 ] || [ "${#INITRDS[@]}" -eq 0 ]; then
+    echo "[ERRO] Kernel ou initrd nao localizados na arvore binaria do GRUB." >&2
+    exit 1
+fi
+
+echo "[INFO] Kernels detectados (${#KERNELS[@]}): ${KERNELS[*]}"
+echo "[INFO] Initrd detectados (${#INITRDS[@]}): ${INITRDS[*]}"
+
+# 4. Garante 'quiet splash' e ativacao do tema nos arquivos grub.cfg encontrados
+while IFS= read -r -d '' CFG_FILE; do
+    # Garante que 'quiet' e 'splash' estejam presentes nas linhas linux/linuxefi
+    python3 - "$CFG_FILE" <<'PYEOF'
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8", errors="ignore") as f:
+    lines = f.readlines()
+
+updated = []
+for line in lines:
+    stripped = line.lstrip()
+    if stripped.startswith(("linux ", "linuxefi ")):
+        if "quiet" not in line:
+            line = line.rstrip("\n") + " quiet\n"
+        if "splash" not in line:
+            line = line.rstrip("\n") + " splash\n"
+    updated.append(line)
+
+content = "".join(updated)
+if "/boot/grub/themes/eonlux-legacy/theme.txt" not in content:
+    content = (
+        "insmod gfxterm\n"
+        "insmod png\n"
+        "set theme=/boot/grub/themes/eonlux-legacy/theme.txt\n"
+        "export theme\n\n" + content
+    )
+
+with open(path, "w", encoding="utf-8") as f:
+    f.write(content)
+PYEOF
+    echo "[OK] Configuracao GRUB atualizada: $CFG_FILE"
+done < <(find "$GRUB_BASE_DIR" -type f -name 'grub.cfg' -print0)
