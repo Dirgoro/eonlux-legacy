@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EonLux Legacy - Hook de Chroot para ZRAM e Parametros de Memoria (012)
-# Aplica as configuracoes definidas em /etc/eonlux/system/memory.conf no
-# zram-tools (/etc/default/zramswap) e no sysctl (/etc/sysctl.d/).
+# EonLux Legacy - Hook de Chroot para ZRAM, Sysctl e Swap em Arquivo (012)
+# Configura zram + swappiness e prepara servico seguro de swapfile para
+# instalacao em disco / VM, ignorando automaticamente o modo live.
 # ==============================================================================
 
 set -euo pipefail
 
 MEM_CONF="/etc/eonlux/system/memory.conf"
 
-# 1. Carrega parametros globais se existirem; caso contrario, usa padroes seguros
+# 1. Carrega parametros globais com valores padrao seguros
 ZRAM_ALGO="lz4"
 ZRAM_PERCENT="50"
 ZRAM_PRIORITY="100"
 VM_SWAPPINESS="60"
+SWAPFILE_ENABLED="true"
+SWAPFILE_PATH="/swapfile"
+SWAPFILE_SIZE_MB="2048"
+SWAPFILE_PRIORITY="10"
 
 if [ -f "$MEM_CONF" ]; then
     # shellcheck disable=SC1090
@@ -28,10 +32,81 @@ PERCENT="${ZRAM_PERCENT}"
 PRIORITY="${ZRAM_PRIORITY}"
 EOF
 
-# 3. Configura vm.swappiness via sysctl.d para inicializacao do sistema
+# 3. Configura vm.swappiness via sysctl.d
 mkdir -p /etc/sysctl.d
 cat <<EOF > /etc/sysctl.d/99-eonlux-memory.conf
 vm.swappiness = ${VM_SWAPPINESS}
 EOF
 
-echo "[OK] Configuracao de zram (${ZRAM_ALGO}, ${ZRAM_PERCENT}%) e vm.swappiness=${VM_SWAPPINESS} aplicada."
+# 4. Cria o script auxiliar que ignora modo live e ativa swapfile em disco/VM
+mkdir -p /usr/local/bin
+cat <<'EOF' > /usr/local/bin/eonlux-setup-swapfile
+#!/usr/bin/env bash
+set -euo pipefail
+
+MEM_CONF="/etc/eonlux/system/memory.conf"
+SWAPFILE_ENABLED="true"
+SWAPFILE_PATH="/swapfile"
+SWAPFILE_SIZE_MB="2048"
+SWAPFILE_PRIORITY="10"
+
+if [ -f "$MEM_CONF" ]; then
+    # shellcheck disable=SC1090
+    source "$MEM_CONF"
+fi
+
+# Nao cria nem ativa arquivo de swap quando rodando em sessao live
+if grep -qE 'boot=live|findiso' /proc/cmdline 2>/dev/null || [ -d /lib/live/mount ]; then
+    echo "[INFO] Sessao live detectada: swapfile ignorado para nao consumir RAM."
+    exit 0
+fi
+
+if [ "$SWAPFILE_ENABLED" != "true" ]; then
+    echo "[INFO] Swapfile desativado em $MEM_CONF."
+    exit 0
+fi
+
+# Garante tamanho minimo seguro de 256 MB se configurado abaixo disso
+if [ "$SWAPFILE_SIZE_MB" -lt 256 ]; then
+    SWAPFILE_SIZE_MB="256"
+fi
+
+if [ ! -f "$SWAPFILE_PATH" ]; then
+    echo "[INFO] Criando arquivo de swap em $SWAPFILE_PATH (${SWAPFILE_SIZE_MB} MB)..."
+    if ! fallocate -l "${SWAPFILE_SIZE_MB}M" "$SWAPFILE_PATH" 2>/dev/null; then
+        dd if=/dev/zero of="$SWAPFILE_PATH" bs=1M count="$SWAPFILE_SIZE_MB" status=none
+    fi
+    chmod 600 "$SWAPFILE_PATH"
+    mkswap "$SWAPFILE_PATH" >/dev/null
+else
+    chmod 600 "$SWAPFILE_PATH"
+fi
+
+if ! swapon --show=NAME --noheadings 2>/dev/null | grep -qx "$SWAPFILE_PATH"; then
+    swapon -p "$SWAPFILE_PRIORITY" "$SWAPFILE_PATH"
+    echo "[OK] Swapfile ativado em $SWAPFILE_PATH com prioridade $SWAPFILE_PRIORITY."
+fi
+EOF
+chmod +x /usr/local/bin/eonlux-setup-swapfile
+
+# 5. Cria unidade systemd para executar o swapfile na inicializacao em disco/VM
+mkdir -p /etc/systemd/system
+cat <<'EOF' > /etc/systemd/system/eonlux-swapfile.service
+[Unit]
+Description=EonLux Legacy - Configuracao de Swap em Arquivo (Disco/VM)
+After=local-fs.target
+ConditionPathExists=/usr/local/bin/eonlux-setup-swapfile
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/eonlux-setup-swapfile
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+mkdir -p /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/eonlux-swapfile.service /etc/systemd/system/multi-user.target.wants/eonlux-swapfile.service
+
+echo "[OK] ZRAM, sysctl e servico de swapfile configurados com protecao para modo live."
