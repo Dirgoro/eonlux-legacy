@@ -45,10 +45,22 @@ jobs:
             python3 \
             imagemagick
 
-      - name: Aplicar permissao de execucao no build.sh e nos hooks
+      - name: Limpar referencias antigas de kernel Ubuntu e preparar permissoes
         run: |
           chmod +x build.sh
           find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
+
+          # Remove arquivos de estado antigos do live-build se tiverem sido salvos no repo
+          rm -f config/bootstrap config/chroot config/binary config/common config/source
+
+          # Substitui qualquer ocorrencia residual de linux-generic em listas de pacotes
+          if [ -d config/package-lists ]; then
+            find config/package-lists -type f -exec sed -i 's/\blinux-generic\b/linux-image-amd64/g' {} +
+          fi
+
+          # Garante no build.sh o parametro correto de kernel Debian
+          sed -i 's/--linux-packages[[:space:]]*"linux-generic"/--linux-packages "linux-image"/g' build.sh
+          sed -i 's/--linux-packages[[:space:]]*linux-generic/--linux-packages "linux-image"/g' build.sh
 
       - name: Executar build da ISO EonLux Legacy
         run: |
