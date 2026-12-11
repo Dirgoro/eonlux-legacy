@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ===========================================================================
+  EonLux Legacy - Configuracao Global do Gerenciador de Janelas (xfwm4)
+  Ordem dos botoes a esquerda: Fechar (C), Maximizar (M), Minimizar (H)
+=========================================================================== -->
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="EonLux-Dark"/>
+    <property name="button_layout" type="string" value="CMH|"/>
+    <property name="title_font" type="string" value="DejaVu Sans Bold 10"/>
+    <property name="title_alignment" type="string" value="center"/>
+    <property name="show_frame_shadow" type="bool" value="true"/>
+    <property name="show_popup_shadow" type="bool" value="true"/>
+  </property>
+</channel>
