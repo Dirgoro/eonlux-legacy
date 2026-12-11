@@ -18,7 +18,7 @@ if [ -d "config/hooks" ]; then
     find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-# 2. Configura o live-build para Debian Trixie amd64 (sem pacotes Ubuntu)
+# 2. Configura o live-build para Debian Trixie amd64
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -27,7 +27,7 @@ lb config \
     --linux-packages "linux-image" \
     --archive-areas "main contrib non-free non-free-firmware" \
     --binary-images iso-hybrid \
-    --bootloaders "grub-pc,grub-efi" \
+    --bootloader grub-efi \
     --debian-installer none \
     --apt-recommends false \
     --apt-indices false \
