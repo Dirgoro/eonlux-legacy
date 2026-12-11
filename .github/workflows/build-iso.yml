@@ -1,6 +1,6 @@
 # ==============================================================================
 # EonLux Legacy - Workflow de Geracao da ISO (live-build)
-# Disponibiliza o botao "Run workflow" na aba Actions e publica a ISO.
+# Disponibiliza o botao "Run workflow" na aba Actions e publica ISO + SHA256.
 # ==============================================================================
 
 name: Build ISO - EonLux Legacy
@@ -45,22 +45,18 @@ jobs:
             python3 \
             imagemagick
 
-      - name: Limpar referencias antigas de kernel Ubuntu e preparar permissoes
+      - name: Saneamento preventivo e permissoes de execucao
         run: |
           chmod +x build.sh
           find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 
-          # Remove arquivos de estado antigos do live-build se tiverem sido salvos no repo
+          # Remove arquivos de estado antigos do live-build se tiverem sido versionados
           rm -f config/bootstrap config/chroot config/binary config/common config/source
 
-          # Substitui qualquer ocorrencia residual de linux-generic em listas de pacotes
+          # Garante que nenhuma lista de pacotes contenha linux-generic
           if [ -d config/package-lists ]; then
             find config/package-lists -type f -exec sed -i 's/\blinux-generic\b/linux-image-amd64/g' {} +
           fi
-
-          # Garante no build.sh o parametro correto de kernel Debian
-          sed -i 's/--linux-packages[[:space:]]*"linux-generic"/--linux-packages "linux-image"/g' build.sh
-          sed -i 's/--linux-packages[[:space:]]*linux-generic/--linux-packages "linux-image"/g' build.sh
 
       - name: Executar build da ISO EonLux Legacy
         run: |
@@ -69,20 +65,24 @@ jobs:
           fi
           sudo ./build.sh
 
-      - name: Verificar ISO gerada
+      - name: Verificar ISO e checksum SHA-256 gerados
         id: check_iso
         run: |
-          ISO_FILE=$(find . -maxdepth 1 -type f -name "*.iso" | head -n 1)
-          if [ -z "$ISO_FILE" ]; then
-            echo "Erro: Nenhum arquivo .iso foi encontrado apos o build."
+          ISO_FILE=$(find . -maxdepth 1 -type f -name "eonlux-legacy-*-amd64.iso" | head -n 1)
+          SHA_FILE="${ISO_FILE}.sha256"
+          if [ -z "$ISO_FILE" ] || [ ! -f "$SHA_FILE" ]; then
+            echo "Erro: ISO ou arquivo .sha256 nao encontrado apos o build."
             exit 1
           fi
+          sha256sum -c "$SHA_FILE"
           echo "iso_path=$ISO_FILE" >> "$GITHUB_OUTPUT"
-          ls -lh "$ISO_FILE"
+          echo "sha_path=$SHA_FILE" >> "$GITHUB_OUTPUT"
 
-      - name: Publicar ISO como Artifact para Download
+      - name: Publicar ISO e Checksum como Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: eonlux-legacy-amd64-iso
-          path: ${{ steps.check_iso.outputs.iso_path }}
+          path: |
+            ${{ steps.check_iso.outputs.iso_path }}
+            ${{ steps.check_iso.outputs.sha_path }}
           retention-days: 7
