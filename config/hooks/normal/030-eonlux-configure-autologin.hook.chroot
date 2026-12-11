@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Garante diretorios e permissoes das configuracoes de login e LightDM
+mkdir -p /etc/live/config.conf.d /etc/lightdm/lightdm.conf.d
+
+if [ -f /etc/live/config.conf.d/eonlux-user.conf ]; then
+    chmod 0644 /etc/live/config.conf.d/eonlux-user.conf
+fi
+
+if [ -f /etc/lightdm/lightdm.conf.d/90-eonlux-autologin.conf ]; then
+    chmod 0644 /etc/lightdm/lightdm.conf.d/90-eonlux-autologin.conf
+fi
+
+# Garante que o servico PAM lightdm-autologin exista (copiando do lightdm se necessario)
+if [ ! -f /etc/pam.d/lightdm-autologin ] && [ -f /etc/pam.d/lightdm ]; then
+    cp /etc/pam.d/lightdm /etc/pam.d/lightdm-autologin
+fi
+
+# Se o usuario 'user' ja existir no chroot, garante senha vazia/desbloqueada e grupos
+if id "user" >/dev/null 2>&1; then
+    passwd -d user >/dev/null 2>&1 || true
+    usermod -aG sudo,netdev,plugdev,video,audio user >/dev/null 2>&1 || true
+fi
