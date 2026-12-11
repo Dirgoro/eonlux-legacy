@@ -1,6 +1,6 @@
 # ==============================================================================
 # EonLux Legacy - Workflow de Geracao da ISO (Debian 13 Trixie + XFCE)
-# Roda em container debian:trixie para usar o live-build nativo do Debian.
+# Roda em container debian:trixie com --privileged para montagens do chroot.
 # ==============================================================================
 
 name: Build ISO - EonLux Legacy
@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: debian:trixie
+      options: --privileged
 
     steps:
       - name: Checkout do repositorio
