@@ -2,6 +2,7 @@
 # ==============================================================================
 # EonLux Legacy - Script Principal de Compilacao da ISO (live-build)
 # Base: Debian 13 (Trixie) amd64 + XFCE | Foco: Hardware Legado (1 GB - 2 GB RAM)
+# Suporte hibrido: BIOS (grub-pc) + UEFI (grub-efi)
 # ==============================================================================
 
 set -euo pipefail
@@ -43,7 +44,7 @@ deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free n
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
-# 3. Configura o live-build para Debian Trixie amd64
+# 3. Configura o live-build para Debian Trixie amd64 com boot hibrido BIOS + UEFI
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -58,7 +59,7 @@ lb config \
     --mirror-binary-security "http://security.debian.org/debian-security" \
     --security false \
     --binary-images iso-hybrid \
-    --bootloader grub-efi \
+    --bootloaders "grub-pc,grub-efi" \
     --debian-installer none \
     --apt-recommends false \
     --apt-indices false \
