@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook de Chroot para ZRAM e Parametros de Memoria (012)
+# Aplica as configuracoes definidas em /etc/eonlux/system/memory.conf no
+# zram-tools (/etc/default/zramswap) e no sysctl (/etc/sysctl.d/).
+# ==============================================================================
+
+set -euo pipefail
+
+MEM_CONF="/etc/eonlux/system/memory.conf"
+
+# 1. Carrega parametros globais se existirem; caso contrario, usa padroes seguros
+ZRAM_ALGO="lz4"
+ZRAM_PERCENT="50"
+ZRAM_PRIORITY="100"
+VM_SWAPPINESS="60"
+
+if [ -f "$MEM_CONF" ]; then
+    # shellcheck disable=SC1090
+    source "$MEM_CONF"
+fi
+
+# 2. Configura o zram-tools em /etc/default/zramswap
+mkdir -p /etc/default
+cat <<EOF > /etc/default/zramswap
+ALGO="${ZRAM_ALGO}"
+PERCENT="${ZRAM_PERCENT}"
+PRIORITY="${ZRAM_PRIORITY}"
+EOF
+
+# 3. Configura vm.swappiness via sysctl.d para inicializacao do sistema
+mkdir -p /etc/sysctl.d
+cat <<EOF > /etc/sysctl.d/99-eonlux-memory.conf
+vm.swappiness = ${VM_SWAPPINESS}
+EOF
+
+echo "[OK] Configuracao de zram (${ZRAM_ALGO}, ${ZRAM_PERCENT}%) e vm.swappiness=${VM_SWAPPINESS} aplicada."
