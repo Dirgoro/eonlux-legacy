@@ -1,0 +1,79 @@
+# ==============================================================================
+# EonLux Legacy - Workflow de Geracao da ISO (live-build)
+# Disponibiliza o botao "Run workflow" na aba Actions e publica a ISO.
+# ==============================================================================
+
+name: Build ISO - EonLux Legacy
+
+on:
+  workflow_dispatch:
+    inputs:
+      clean_build:
+        description: "Executar limpeza completa antes do build (true/false)"
+        required: false
+        default: "true"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    name: Compilar Imagem ISO (amd64)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias do live-build e ferramentas de imagem
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            live-build \
+            debootstrap \
+            squashfs-tools \
+            xorriso \
+            isolinux \
+            syslinux-common \
+            grub-pc-bin \
+            grub-efi-amd64-bin \
+            mtools \
+            dosfstools \
+            python3 \
+            imagemagick
+
+      - name: Aplicar permissao de execucao nos scripts e hooks
+        run: |
+          chmod +x build.sh
+          find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
+          if [ -d auto ]; then
+            chmod +x auto/*
+          fi
+
+      - name: Executar build da ISO EonLux Legacy
+        run: |
+          if [ "${{ github.event.inputs.clean_build }}" = "true" ]; then
+            sudo lb clean --purge || true
+          fi
+          sudo ./build.sh
+
+      - name: Verificar ISO gerada
+        id: check_iso
+        run: |
+          ISO_FILE=$(find . -maxdepth 1 -type f -name "*.iso" | head -n 1)
+          if [ -z "$ISO_FILE" ]; then
+            echo "Erro: Nenhum arquivo .iso foi encontrado apos o build."
+            exit 1
+          fi
+          echo "iso_path=$ISO_FILE" >> "$GITHUB_OUTPUT"
+          ls -lh "$ISO_FILE"
+
+      - name: Publicar ISO como Artifact para Download
+        uses: actions/upload-artifact@v4
+        with:
+          name: eonlux-legacy-amd64-iso
+          path: ${{ steps.check_iso.outputs.iso_path }}
+          retention-days: 7
