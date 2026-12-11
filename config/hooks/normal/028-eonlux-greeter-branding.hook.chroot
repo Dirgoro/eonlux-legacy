@@ -1,91 +1,83 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # ==============================================================================
-# EonLux Legacy - Hook Visual da 2a Tela / LightDM Greeter (028)
-# Gera a imagem de fundo da 2a tela com o logo centralizado e a frase inicial.
-# Para trocar a frase futuramente, altere GREETER_TAGLINE abaixo ou antes do build.
+# EonLux Legacy - Hook de Branding do LightDM GTK Greeter (Debian 13 + XFCE)
+# Configura tema escuro (#071120), destaque ciano (#00e5ff), logo e wallpaper.
 # ==============================================================================
 
-set -euo pipefail
-
-GREETER_TAGLINE="Dando nova vida ao seu equipamento."
-BRANDING_LOGO="/etc/eonlux/branding/eonlux-legacy-logo.png"
-OUT_BG="/usr/share/backgrounds/eonlux-legacy-greeter.png"
-
-mkdir -p "$(dirname "$OUT_BG")"
-
-python3 - "$BRANDING_LOGO" "$OUT_BG" "$GREETER_TAGLINE" <<'PYEOF'
 import os
+import shutil
 import subprocess
-import sys
+from pathlib import Path
 
-logo_path, out_path, tagline = sys.argv[1], sys.argv[2], sys.argv[3]
-W, H = 1920, 1080
-tmp_base = "/tmp/eonlux-greeter-base.png"
+GREETER_CONF = Path("/etc/lightdm/lightdm-gtk-greeter.conf")
+LOGO_SRC = Path("/usr/share/eonlux-legacy/eonlux-legacy-logo.png")
+WALLPAPER_SRC = Path("/usr/share/eonlux-legacy/eonlux-wallpaper-1.jpg")
 
-# Cria base azul-marinho escuro (#071120) com faixa ciano (#00e5ff) via ImageMagick se disponivel,
-# ou fallback limpo em Python puro (PNG sem dependencias externas).
-if subprocess.call(["command", "-v", "convert"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
-    cmd = [
-        "convert",
-        "-size", f"{W}x{H}",
-        "xc:#071120",
-        "-fill", "#00e5ff",
-        "-draw", f"rectangle 0,14 {W},17",
+BRAND_DIR = Path("/usr/share/eonlux-legacy/greeter")
+LOGO_DST = BRAND_DIR / "eonlux-legacy-logo.png"
+WALLPAPER_DST = BRAND_DIR / "eonlux-wallpaper-1.jpg"
+
+
+def tool_exists(name: str) -> bool:
+    return shutil.which(name) is not None
+
+
+def copy_branding_assets() -> None:
+    BRAND_DIR.mkdir(parents=True, exist_ok=True)
+
+    if LOGO_SRC.is_file():
+        shutil.copy2(LOGO_SRC, LOGO_DST)
+    if WALLPAPER_SRC.is_file():
+        shutil.copy2(WALLPAPER_SRC, WALLPAPER_DST)
+
+
+def configure_greeter() -> None:
+    GREETER_CONF.parent.mkdir(parents=True, exist_ok=True)
+
+    background_val = str(WALLPAPER_DST) if WALLPAPER_DST.is_file() else "#071120"
+    logo_val = str(LOGO_DST) if LOGO_DST.is_file() else ""
+
+    lines = [
+        "[greeter]",
+        f"background = {background_val}",
+        "theme-name = Adwaita-dark",
+        "icon-theme-name = Adwaita",
+        "font-name = Sans 10",
+        "xft-antialias = true",
+        "xft-hintstyle = hintslight",
+        "xft-rgba = rgb",
+        "indicators = ~host;~spacer;~clock;~power",
+        "clock-format = %H:%M",
+        "panel-position = top",
+        "screensaver-timeout = 0",
     ]
-    if os.path.isfile(logo_path):
-        cmd += [
-            "(", logo_path, "-resize", "180x180", ")",
-            "-gravity", "center",
-            "-geometry", "+0-90",
-            "-composite",
-        ]
-    if subprocess.call(["command", "-v", "fc-match"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
-        cmd += [
-            "-fill", "#e6f1ff",
-            "-font", "DejaVu-Sans",
-            "-pointsize", "28",
-            "-gravity", "center",
-            "-annotate", "+0+65",
-            tagline,
-        ]
-    cmd.append(out_path)
-    subprocess.check_call(cmd)
-else:
-    import struct
-    import zlib
 
-    # Fundo solido #071120 (R=7, G=17, B=32) com linha ciano (R=0, G=229, B=255) na linha 16
-    line_dark = b"\x00" + (bytes((7, 17, 32, 255)) * W)
-    line_cyan = b"\x00" + (bytes((0, 229, 255, 255)) * W)
+    if logo_val:
+        lines.append(f"logo = {logo_val}")
 
-    rows = []
-    for y in range(H):
-        if 15 <= y <= 17:
-            rows.append(line_cyan)
-        else:
-            rows.append(line_dark)
-    raw = b"".join(rows)
+    GREETER_CONF.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    def chunk(tag, data):
-        return (
-            struct.pack("!I", len(data))
-            + tag
-            + data
-            + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+def refresh_caches() -> None:
+    if tool_exists("gtk-update-icon-cache") and Path("/usr/share/icons/Adwaita").is_dir():
+        subprocess.run(
+            ["gtk-update-icon-cache", "-q", "-t", "/usr/share/icons/Adwaita"],
+            check=False,
         )
 
-    ihdr = struct.pack("!IIBBBBB", W, H, 8, 6, 0, 0, 0)
-    png = (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", ihdr)
-        + chunk(b"IDAT", zlib.compress(raw, 9))
-        + chunk(b"IEND", b"")
-    )
-    with open(out_path, "wb") as f:
-        f.write(png)
+    if tool_exists("glib-compile-schemas") and Path("/usr/share/glib-2.0/schemas").is_dir():
+        subprocess.run(
+            ["glib-compile-schemas", "/usr/share/glib-2.0/schemas"],
+            check=False,
+        )
 
-if os.path.isfile(tmp_base):
-    os.remove(tmp_base)
-PYEOF
 
-echo "[OK] Imagem da 2a tela gerada em $OUT_BG com frase: \"$GREETER_TAGLINE\""
+def main() -> None:
+    copy_branding_assets()
+    configure_greeter()
+    refresh_caches()
+    print("[OK] 028-eonlux-greeter-branding.hook.chroot concluido com sucesso.")
+
+
+if __name__ == "__main__":
+    main()
