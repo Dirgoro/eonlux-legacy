@@ -18,7 +18,14 @@ if [ -d "config/hooks" ]; then
     find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-# 2. Configura o live-build para Debian Trixie amd64
+# 2. Configura o repositorio oficial trixie-security (evita o formato antigo trixie/updates)
+mkdir -p config/archives
+cat <<EOF > config/archives/eonlux-security.list.chroot
+deb http://security.debian.org/debian-security ${DEBIAN_SUITE}-security main contrib non-free non-free-firmware
+EOF
+cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
+
+# 3. Configura o live-build para Debian Trixie amd64
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -26,6 +33,13 @@ lb config \
     --linux-flavours "${ARCH}" \
     --linux-packages "linux-image" \
     --archive-areas "main contrib non-free non-free-firmware" \
+    --mirror-bootstrap "http://deb.debian.org/debian/" \
+    --mirror-chroot "http://deb.debian.org/debian/" \
+    --mirror-chroot-security "http://security.debian.org/debian-security/" \
+    --mirror-binary "http://deb.debian.org/debian/" \
+    --mirror-binary-security "http://security.debian.org/debian-security/" \
+    --security false \
+    --updates true \
     --binary-images iso-hybrid \
     --bootloader grub-efi \
     --debian-installer none \
@@ -36,11 +50,11 @@ lb config \
     --iso-publisher "EonLux Project" \
     --iso-volume "EONLUX_LEGACY"
 
-# 3. Inicia a construcao da imagem ISO
+# 4. Inicia a construcao da imagem ISO
 echo "[INFO] Iniciando compilacao da ISO..."
 lb build
 
-# 4. Renomeia a ISO gerada para o padrao oficial se necessario
+# 5. Renomeia a ISO gerada para o padrao oficial se necessario
 GENERATED_ISO=$(find . -maxdepth 1 -type f -name "live-image-${ARCH}*.iso" | head -n 1 || true)
 FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
 
