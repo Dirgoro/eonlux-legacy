@@ -1,118 +1,119 @@
 # ==============================================================================
-# EonLux Legacy - Workflow de Validacao Estatica (GitHub Actions)
-# Atualiza actions/checkout para v6 (Node.js 24) para silenciar warning de
-# depreciacao, aplica chmod +x no runner e executa checagens estaticas.
+# EonLux Legacy - Workflow de Validacao Estatica (CI)
+# Valida permissoes, scripts Shell (ShellCheck), scripts/hooks Python e GRUB2.
 # ==============================================================================
 
-name: CI - Validacao EonLux Legacy
+name: validate
 
 on:
   push:
-    branches: ["**"]
+    branches:
+      - main
   pull_request:
-    branches: ["**"]
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
+    name: validate
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Baixa o codigo do repositorio no runner (v6 com suporte nativo a Node.js 24)
       - name: Checkout do repositorio
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
-      # 2. Instala ferramentas leves de validacao estatica (ShellCheck e Python 3)
       - name: Instalar dependencias de validacao
         run: |
-          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck python3
+          sudo apt-get install -y --no-install-recommends \
+            shellcheck \
+            python3 \
+            grub-common \
+            grub2-common
 
-      # 3. Garante permissao executavel quando os arquivos sao criados/editados via navegador
       - name: Garantir permissao executavel em scripts e hooks
         run: |
-          set -euo pipefail
-
-          if [ -f "build.sh" ]; then
-            chmod +x "build.sh"
+          if [ -f build.sh ]; then
+            chmod +x build.sh
+          fi
+          if [ -d config/hooks ]; then
+            find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
           fi
 
-          if [ -d "config/hooks" ]; then
-            while IFS= read -r -d '' hook_file; do
-              chmod +x "$hook_file"
-            done < <(find config/hooks -type f \( -name '*.hook.chroot' -o -name '*.hook.binary' \) -print0)
-          fi
-
-      # 4. Verifica se scripts e hooks possuem permissao de execucao quando presentes
       - name: Verificar permissoes executaveis em scripts e hooks
         run: |
-          set -euo pipefail
-
-          if [ -f "build.sh" ] && [ ! -x "build.sh" ]; then
-            echo "[ERRO] build.sh deve ter permissao executavel (chmod +x build.sh)." >&2
+          if [ -f build.sh ] && [ ! -x build.sh ]; then
+            echo "Erro: build.sh nao possui permissao de execucao."
             exit 1
           fi
-
-          if [ -d "config/hooks" ]; then
-            while IFS= read -r -d '' hook_file; do
-              if [ ! -x "$hook_file" ]; then
-                echo "[ERRO] Hook sem permissao executavel: $hook_file" >&2
-                exit 1
-              fi
-            done < <(find config/hooks -type f \( -name '*.hook.chroot' -o -name '*.hook.binary' \) -print0)
+          if [ -d config/hooks ]; then
+            NON_EXEC=$(find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) ! -executable)
+            if [ -n "$NON_EXEC" ]; then
+              echo "Erro: Os seguintes hooks nao possuem permissao de execucao:"
+              echo "$NON_EXEC"
+              exit 1
+            fi
           fi
 
-      # 5. Executa ShellCheck no build.sh e em todos os hooks existentes
       - name: Rodar ShellCheck nos scripts e hooks
         run: |
-          set -euo pipefail
-
-          targets=()
-          [ -f "build.sh" ] && targets+=("build.sh")
-
-          if [ -d "config/hooks" ]; then
-            while IFS= read -r -d '' hook_file; do
-              targets+=("$hook_file")
-            done < <(find config/hooks -type f \( -name '*.hook.chroot' -o -name '*.hook.binary' \) -print0)
-          fi
-
-          if [ "${#targets[@]}" -gt 0 ]; then
-            shellcheck -S warning "${targets[@]}"
+          mapfile -t SHELL_FILES < <(
+            find build.sh config/hooks -type f \( -name "*.sh" -o -name "*.hook.chroot" -o -name "*.hook.binary" \) 2>/dev/null | while read -r f; do
+              first_line=$(head -n 1 "$f" 2>/dev/null || true)
+              case "$first_line" in
+                *"/bin/sh"*|*"/bin/bash"*|*"/usr/bin/env bash"*|*"/usr/bin/env sh"*)
+                  printf '%s\n' "$f"
+                  ;;
+              esac
+            done
+          )
+          if [ "${#SHELL_FILES[@]}" -gt 0 ]; then
+            shellcheck -x "${SHELL_FILES[@]}"
           else
-            echo "[INFO] Nenhum script shell ou hook encontrado para analisar."
+            echo "Nenhum script de shell encontrado para validar."
           fi
 
-      # 6. Compila arquivos Python existentes em tools/ e includes.chroot/
       - name: Validar sintaxe de arquivos Python
         run: |
-          set -euo pipefail
+          python3 - <<'EOF'
+          import pathlib
+          import py_compile
+          import sys
 
-          py_dirs=()
-          [ -d "tools" ] && py_dirs+=("tools")
-          [ -d "config/includes.chroot/usr/local/lib/eonlux" ] && py_dirs+=("config/includes.chroot/usr/local/lib/eonlux")
+          root = pathlib.Path(".")
+          py_files = set(root.rglob("*.py"))
 
-          if [ "${#py_dirs[@]}" -gt 0 ]; then
-            python3 -m compileall -q "${py_dirs[@]}"
-            echo "[OK] Arquivos Python compilados sem erros de sintaxe."
-          else
-            echo "[INFO] Nenhum diretorio Python encontrado nesta etapa."
-          fi
+          hooks_dir = root / "config" / "hooks"
+          if hooks_dir.is_dir():
+              for path in hooks_dir.rglob("*"):
+                  if path.is_file() and (path.name.endswith(".hook.chroot") or path.name.endswith(".hook.binary")):
+                      try:
+                          first_line = path.open("r", encoding="utf-8", errors="ignore").readline()
+                      except OSError:
+                          first_line = ""
+                      if "python" in first_line:
+                          py_files.add(path)
 
-      # 7. Valida presenca e consistencia basica dos arquivos do GRUB2
+          if not py_files:
+              print("Nenhum arquivo ou hook Python encontrado.")
+              sys.exit(0)
+
+          for file_path in sorted(py_files):
+              print(f"Validando sintaxe Python: {file_path}")
+              py_compile.compile(str(file_path), doraise=True)
+          EOF
+
       - name: Validar configuracao do GRUB2
         run: |
-          set -euo pipefail
-
-          theme_file="config/includes.chroot/etc/eonlux/grub/theme.txt"
-          hook_file="config/hooks/binary/095-eonlux-fix-grub-kernel.hook.binary"
-
-          if [ -f "$theme_file" ]; then
-            grep -q "title-text:" "$theme_file"
-            echo "[OK] Tema centralizado do GRUB2 verificado."
-          fi
-
-          if [ -f "$hook_file" ]; then
-            grep -q "quiet" "$hook_file"
-            grep -q "splash" "$hook_file"
-            echo "[OK] Hook binario do GRUB2 verificado."
+          if [ -d config/bootloaders/grub-pc ]; then
+            find config/bootloaders/grub-pc -type f -name "*.cfg" | while read -r cfg; do
+              echo "Verificando sintaxe GRUB2: $cfg"
+              grub-script-check "$cfg"
+            done
+          else
+            echo "Diretorio config/bootloaders/grub-pc nao encontrado; pulando verificacao."
           fi
