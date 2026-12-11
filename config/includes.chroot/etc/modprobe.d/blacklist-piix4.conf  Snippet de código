@@ -1,0 +1,2 @@
+# Oculta o aviso "piix4_smbus: SMBus Host Controller not enabled!" em VMs (VMware/VirtualBox)
+blacklist i2c_piix4
