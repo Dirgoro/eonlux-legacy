@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook de Ativacao do Tema Plymouth (025)
+# Define eonlux-legacy como tema padrao do Plymouth e vincula o logo quando
+# disponivel em /etc/eonlux/branding/eonlux-legacy-logo.png.
+# ==============================================================================
+
+set -euo pipefail
+
+THEME_DIR="/usr/share/plymouth/themes/eonlux-legacy"
+BRANDING_LOGO="/etc/eonlux/branding/eonlux-legacy-logo.png"
+
+mkdir -p "$THEME_DIR"
+
+if [ -f "$BRANDING_LOGO" ]; then
+    cp -f "$BRANDING_LOGO" "${THEME_DIR}/eonlux-legacy-logo.png"
+    echo "[OK] Logo copiado para ${THEME_DIR}/eonlux-legacy-logo.png"
+fi
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R eonlux-legacy 2>/dev/null || plymouth-set-default-theme eonlux-legacy || true
+    echo "[OK] Tema Plymouth eonlux-legacy definido como padrao."
+fi
