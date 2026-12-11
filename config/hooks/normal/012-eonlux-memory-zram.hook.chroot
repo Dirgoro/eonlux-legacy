@@ -8,12 +8,13 @@
 set -euo pipefail
 
 MEM_CONF="/etc/eonlux/system/memory.conf"
+RUNTIME_SWAP_CONF="/etc/eonlux/system/swapfile.runtime.conf"
 
 # 1. Carrega parametros globais com valores padrao seguros
-ZRAM_ALGO="lz4"
-ZRAM_PERCENT="50"
+ZRAM_ALGO="zstd"
+ZRAM_PERCENT="75"
 ZRAM_PRIORITY="100"
-VM_SWAPPINESS="60"
+VM_SWAPPINESS="85"
 SWAPFILE_ENABLED="true"
 SWAPFILE_PATH="/swapfile"
 SWAPFILE_SIZE_MB="2048"
@@ -38,13 +39,23 @@ cat <<EOF > /etc/sysctl.d/99-eonlux-memory.conf
 vm.swappiness = ${VM_SWAPPINESS}
 EOF
 
-# 4. Cria o script auxiliar que ignora modo live e ativa swapfile em disco/VM
+# 4. Persiste os parametros de swapfile lidos neste hook para uso em tempo de execucao
+mkdir -p "$(dirname "$RUNTIME_SWAP_CONF")"
+cat <<EOF > "$RUNTIME_SWAP_CONF"
+SWAPFILE_ENABLED="${SWAPFILE_ENABLED}"
+SWAPFILE_PATH="${SWAPFILE_PATH}"
+SWAPFILE_SIZE_MB="${SWAPFILE_SIZE_MB}"
+SWAPFILE_PRIORITY="${SWAPFILE_PRIORITY}"
+EOF
+
+# 5. Cria o script auxiliar que ignora modo live e ativa swapfile em disco/VM
 mkdir -p /usr/local/bin
 cat <<'EOF' > /usr/local/bin/eonlux-setup-swapfile
 #!/usr/bin/env bash
 set -euo pipefail
 
 MEM_CONF="/etc/eonlux/system/memory.conf"
+RUNTIME_SWAP_CONF="/etc/eonlux/system/swapfile.runtime.conf"
 SWAPFILE_ENABLED="true"
 SWAPFILE_PATH="/swapfile"
 SWAPFILE_SIZE_MB="2048"
@@ -55,6 +66,11 @@ if [ -f "$MEM_CONF" ]; then
     source "$MEM_CONF"
 fi
 
+if [ -f "$RUNTIME_SWAP_CONF" ]; then
+    # shellcheck disable=SC1090
+    source "$RUNTIME_SWAP_CONF"
+fi
+
 # Nao cria nem ativa arquivo de swap quando rodando em sessao live
 if grep -qE 'boot=live|findiso' /proc/cmdline 2>/dev/null || [ -d /lib/live/mount ]; then
     echo "[INFO] Sessao live detectada: swapfile ignorado para nao consumir RAM."
@@ -62,7 +78,7 @@ if grep -qE 'boot=live|findiso' /proc/cmdline 2>/dev/null || [ -d /lib/live/moun
 fi
 
 if [ "$SWAPFILE_ENABLED" != "true" ]; then
-    echo "[INFO] Swapfile desativado em $MEM_CONF."
+    echo "[INFO] Swapfile desativado."
     exit 0
 fi
 
@@ -89,7 +105,7 @@ fi
 EOF
 chmod +x /usr/local/bin/eonlux-setup-swapfile
 
-# 5. Cria unidade systemd para executar o swapfile na inicializacao em disco/VM
+# 6. Cria unidade systemd para executar o swapfile na inicializacao em disco/VM
 mkdir -p /etc/systemd/system
 cat <<'EOF' > /etc/systemd/system/eonlux-swapfile.service
 [Unit]
