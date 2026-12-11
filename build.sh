@@ -10,6 +10,20 @@ DISTRO_NAME="eonlux-legacy"
 DISTRO_VERSION="1.0"
 DEBIAN_SUITE="trixie"
 ARCH="amd64"
+FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
+
+cleanup_on_error() {
+    local exit_code=$?
+    if [ "$exit_code" -ne 0 ]; then
+        echo "[ERRO] build.sh interrompido com codigo ${exit_code}. Tentando limpar montagens residuais..."
+        for mnt in chroot/dev/pts chroot/dev chroot/proc chroot/sys chroot/run; do
+            if mountpoint -q "$mnt" 2>/dev/null; then
+                umount -lf "$mnt" 2>/dev/null || true
+            fi
+        done
+    fi
+}
+trap cleanup_on_error EXIT
 
 echo "[INFO] Configurando ambiente live-build para ${DISTRO_NAME} ${DISTRO_VERSION} (${DEBIAN_SUITE}/${ARCH})..."
 
@@ -55,16 +69,17 @@ lb config \
 echo "[INFO] Iniciando compilacao da ISO..."
 lb build
 
-# 5. Renomeia a ISO gerada para o padrao oficial se necessario
+# 5. Padroniza o nome da ISO final e gera checksum SHA-256
 GENERATED_ISO=$(find . -maxdepth 1 -type f -name "live-image-${ARCH}*.iso" | head -n 1 || true)
-FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
 
 if [ -n "$GENERATED_ISO" ] && [ "$GENERATED_ISO" != "./${FINAL_ISO}" ]; then
     mv -f "$GENERATED_ISO" "$FINAL_ISO"
 fi
 
 if [ -f "$FINAL_ISO" ]; then
+    sha256sum "$FINAL_ISO" > "${FINAL_ISO}.sha256"
     echo "[OK] ISO gerada com sucesso: ${FINAL_ISO}"
+    echo "[OK] Checksum gerado: ${FINAL_ISO}.sha256"
 else
     echo "[ERRO] Falha ao localizar a imagem ISO final."
     exit 1
