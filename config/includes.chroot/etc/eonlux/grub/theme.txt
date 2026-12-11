@@ -1,0 +1,60 @@
+# ==============================================================================
+# EonLux Legacy - Tema Centralizado do GRUB2
+# Paleta: azul-marinho escuro (#071120 / #0c1b33) e destaque ciano (#00e5ff).
+# ==============================================================================
+
+# 1. Configuracoes gerais da tela do menu
+title-text: "EONLUX LEGACY - BOOTLOADER"
+title-color: "#00e5ff"
+title-font: "DejaVu Sans Bold 14"
+desktop-image: "/boot/grub/themes/eonlux-legacy/background.png"
+desktop-color: "#071120"
+terminal-font: "DejaVu Sans Mono 12"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
+# 2. Lista principal de entradas de boot (Live, modo seguro, etc.)
++ boot_menu {
+    left = 15%
+    top = 22%
+    width = 70%
+    height = 52%
+    item_font = "DejaVu Sans Regular 13"
+    item_color = "#b8d0eb"
+    selected_item_font = "DejaVu Sans Bold 13"
+    selected_item_color = "#071120"
+    selected_item_pixmap_style = "selected_*.png"
+    item_height = 34
+    item_padding = 8
+    item_spacing = 6
+    icon_width = 24
+    icon_height = 24
+    scrollbar = true
+    scrollbar_width = 8
+    scrollbar_thumb = "scrollbar_thumb_*.png"
+}
+
+# 3. Barra de status e instrucoes de navegacao na parte inferior
++ label {
+    left = 15%
+    top = 80%
+    width = 70%
+    height = 28
+    text = "Setas: navegar | Enter: iniciar | E: editar parametros"
+    color = "#58a6ff"
+    font = "DejaVu Sans Regular 11"
+    align = "center"
+}
+
+# 4. Indicador visual de tempo limite (timeout)
++ progress_bar {
+    left = 15%
+    top = 86%
+    width = 70%
+    height = 10
+    fg_color = "#00e5ff"
+    bg_color = "#0c1b33"
+    border_color = "#16325c"
+}
