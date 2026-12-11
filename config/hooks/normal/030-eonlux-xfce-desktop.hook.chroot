@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook de Polimento da Sessao XFCE e Thunar (030)
+# Define Thunar como gerenciador padrao e preserva o papel de parede principal
+# em /usr/share/backgrounds/eonlux-wallpaper-1.jpg quando presente.
+# ==============================================================================
+
+set -euo pipefail
+
+BRANDING_DIR="/etc/eonlux/branding"
+BRANDING_LOGO="${BRANDING_DIR}/eonlux-legacy-logo.png"
+WALLPAPER_OUT="/usr/share/backgrounds/eonlux-wallpaper-1.jpg"
+
+mkdir -p "$BRANDING_DIR" "$(dirname "$WALLPAPER_OUT")" /etc/xdg/xfce4
+
+# 1. Define Thunar e xfce4-terminal como padrao nos helpers do XFCE
+cat <<'EOF' > /etc/xdg/xfce4/helpers.rc
+FileManager=Thunar
+TerminalEmulator=xfce4-terminal
+EOF
+
+# 2. Se o wallpaper principal ja foi enviado, preserva-o intacto
+if [ -f "$WALLPAPER_OUT" ]; then
+    echo "[OK] Papel de parede principal encontrado em $WALLPAPER_OUT (preservado)."
+    exit 0
+fi
+
+# 3. Fallback leve em Python puro (PNG valido caso o JPG ainda nao exista)
+python3 - "$BRANDING_LOGO" "$WALLPAPER_OUT" <<'PYEOF'
+import os
+import struct
+import sys
+import zlib
+
+_logo_path, out_path = sys.argv[1], sys.argv[2]
+W, H = 1920, 1080
+
+line_dark = b"\x00" + (bytes((7, 17, 32, 255)) * W)
+line_cyan = b"\x00" + (bytes((0, 229, 255, 255)) * W)
+
+rows = [line_cyan if y < 3 else line_dark for y in range(H)]
+raw = b"".join(rows)
+
+def chunk(tag, data):
+    return (
+        struct.pack("!I", len(data))
+        + tag
+        + data
+        + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    )
+
+ihdr = struct.pack("!IIBBBBB", W, H, 8, 6, 0, 0, 0)
+png = (
+    b"\x89PNG\r\n\x1a\n"
+    + chunk(b"IHDR", ihdr)
+    + chunk(b"IDAT", zlib.compress(raw, 9))
+    + chunk(b"IEND", b"")
+)
+
+os.makedirs(os.path.dirname(out_path), exist_ok=True)
+with open(out_path, "wb") as f:
+    f.write(png)
+PYEOF
+
+echo "[OK] Sessao XFCE, Thunar e fallback de wallpaper configurados."
