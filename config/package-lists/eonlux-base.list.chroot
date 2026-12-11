@@ -1,0 +1,22 @@
+# ==============================================================================
+# EonLux Legacy - Pacotes Base do Sistema (Chroot)
+# Mantem apenas componentes essenciais para boot live, Flatpak e apps GTK3.
+# ==============================================================================
+
+# 1. Suporte ao ambiente Live e inicializacao do sistema
+live-boot
+live-config
+live-config-systemd
+ca-certificates
+curl
+sudo
+
+# 2. Suporte nativo a Flatpak
+flatpak
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+
+# 3. Base de execucao para utilitarios exclusivos em Python/GTK3
+python3
+python3-gi
+gir1.2-gtk-3.0
