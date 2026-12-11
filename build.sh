@@ -13,6 +13,8 @@ ARCH="amd64"
 FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
 FINAL_SHA256="${FINAL_ISO}.sha256"
 
+export LB_CONTENTS="false"
+
 cleanup_on_error() {
     local exit_code=$?
     if [ "$exit_code" -ne 0 ]; then
@@ -55,7 +57,6 @@ lb config \
     --mirror-binary "http://deb.debian.org/debian" \
     --mirror-binary-security "http://security.debian.org/debian-security" \
     --security false \
-    --contents false \
     --binary-images iso-hybrid \
     --bootloader grub-efi \
     --debian-installer none \
@@ -65,6 +66,15 @@ lb config \
     --iso-application "EonLux Legacy" \
     --iso-publisher "EonLux Project" \
     --iso-volume "EONLUX_LEGACY"
+
+# Desativa explicitamente o download/geracao de Contents no config/binary se presente
+if [ -f "config/binary" ]; then
+    if grep -q '^LB_CONTENTS=' config/binary; then
+        sed -i 's/^LB_CONTENTS=.*/LB_CONTENTS="false"/' config/binary
+    else
+        echo 'LB_CONTENTS="false"' >> config/binary
+    fi
+fi
 
 # 4. Inicia a construcao da imagem ISO
 echo "[INFO] Iniciando compilacao da ISO..."
