@@ -8,7 +8,6 @@
 set -euo pipefail
 
 MEM_CONF="/etc/eonlux/system/memory.conf"
-RUNTIME_SWAP_CONF="/etc/eonlux/system/swapfile.runtime.conf"
 
 # 1. Carrega parametros globais com valores padrao seguros
 ZRAM_ALGO="zstd"
@@ -39,14 +38,12 @@ cat <<EOF > /etc/sysctl.d/99-eonlux-memory.conf
 vm.swappiness = ${VM_SWAPPINESS}
 EOF
 
-# 4. Persiste os parametros de swapfile lidos neste hook para uso em tempo de execucao
-mkdir -p "$(dirname "$RUNTIME_SWAP_CONF")"
-cat <<EOF > "$RUNTIME_SWAP_CONF"
-SWAPFILE_ENABLED="${SWAPFILE_ENABLED}"
-SWAPFILE_PATH="${SWAPFILE_PATH}"
-SWAPFILE_SIZE_MB="${SWAPFILE_SIZE_MB}"
-SWAPFILE_PRIORITY="${SWAPFILE_PRIORITY}"
-EOF
+# 4. Valida explicitamente os parametros de swapfile lidos neste hook
+if [ "$SWAPFILE_ENABLED" = "true" ] && [ -n "$SWAPFILE_PATH" ] && [ "$SWAPFILE_SIZE_MB" -gt 0 ] && [ "$SWAPFILE_PRIORITY" -ge 0 ]; then
+    echo "[INFO] Swapfile configurado para disco/VM: caminho=${SWAPFILE_PATH}, tamanho=${SWAPFILE_SIZE_MB}MB, prioridade=${SWAPFILE_PRIORITY}."
+else
+    echo "[INFO] Swapfile desativado ou sem parametros validos no hook."
+fi
 
 # 5. Cria o script auxiliar que ignora modo live e ativa swapfile em disco/VM
 mkdir -p /usr/local/bin
@@ -55,7 +52,6 @@ cat <<'EOF' > /usr/local/bin/eonlux-setup-swapfile
 set -euo pipefail
 
 MEM_CONF="/etc/eonlux/system/memory.conf"
-RUNTIME_SWAP_CONF="/etc/eonlux/system/swapfile.runtime.conf"
 SWAPFILE_ENABLED="true"
 SWAPFILE_PATH="/swapfile"
 SWAPFILE_SIZE_MB="2048"
@@ -64,11 +60,6 @@ SWAPFILE_PRIORITY="10"
 if [ -f "$MEM_CONF" ]; then
     # shellcheck disable=SC1090
     source "$MEM_CONF"
-fi
-
-if [ -f "$RUNTIME_SWAP_CONF" ]; then
-    # shellcheck disable=SC1090
-    source "$RUNTIME_SWAP_CONF"
 fi
 
 # Nao cria nem ativa arquivo de swap quando rodando em sessao live
