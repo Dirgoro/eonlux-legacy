@@ -36,7 +36,13 @@ if [ -d "config/hooks" ]; then
     find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-# 2. Configura os repositorios oficiais trixie-security e trixie-updates
+# 2. Garante que arquivos de configuracao do GRUB2 usem quiet loglevel=3 se existirem
+if [ -d "config/bootloaders" ]; then
+    find config/bootloaders -type f \( -name "*.cfg" -o -name "*.conf" \) -exec sed -i -E 's/\b(quiet|splash|loglevel=[0-9]+)\b//g; s/  +/ /g' {} +
+    find config/bootloaders -type f -name "*.cfg" -exec sed -i -E 's/(linux(\.c32|efi)?[[:space:]]+[^[:space:]]+[^#]*)/\1 quiet loglevel=3/g' {} +
+fi
+
+# 3. Configura os repositorios oficiais trixie-security e trixie-updates
 mkdir -p config/archives
 cat <<EOF > config/archives/eonlux-security.list.chroot
 deb http://security.debian.org/debian-security ${DEBIAN_SUITE}-security main contrib non-free non-free-firmware
@@ -44,7 +50,7 @@ deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free n
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
-# 3. Configura o live-build para Debian Trixie amd64 com boot hibrido BIOS + UEFI
+# 4. Configura o live-build para Debian Trixie amd64 com boot hibrido e console silencioso
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -60,6 +66,7 @@ lb config \
     --security false \
     --binary-images iso-hybrid \
     --bootloaders "grub-pc,grub-efi" \
+    --bootappend-live "boot=live components quiet loglevel=3 systemd.show_status=false" \
     --debian-installer none \
     --apt-recommends false \
     --apt-indices false \
@@ -77,11 +84,11 @@ if [ -f "config/binary" ]; then
     fi
 fi
 
-# 4. Inicia a construcao da imagem ISO
+# 5. Inicia a construcao da imagem ISO
 echo "[INFO] Iniciando compilacao da ISO..."
 lb build
 
-# 5. Padroniza o nome da ISO final, valida checksum SHA-256 e exibe resumo
+# 6. Padroniza o nome da ISO final, valida checksum SHA-256 e exibe resumo
 GENERATED_ISO=$(find . -maxdepth 1 -type f -name "live-image-${ARCH}*.iso" | head -n 1 || true)
 
 if [ -n "$GENERATED_ISO" ] && [ "$GENERATED_ISO" != "./${FINAL_ISO}" ]; then
