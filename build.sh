@@ -18,10 +18,11 @@ if [ -d "config/hooks" ]; then
     find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-# 2. Configura o repositorio oficial trixie-security (evita o formato antigo trixie/updates)
+# 2. Configura os repositorios oficiais trixie-security e trixie-updates
 mkdir -p config/archives
 cat <<EOF > config/archives/eonlux-security.list.chroot
 deb http://security.debian.org/debian-security ${DEBIAN_SUITE}-security main contrib non-free non-free-firmware
+deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free non-free-firmware
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
@@ -39,7 +40,6 @@ lb config \
     --mirror-binary "http://deb.debian.org/debian/" \
     --mirror-binary-security "http://security.debian.org/debian-security/" \
     --security false \
-    --updates true \
     --binary-images iso-hybrid \
     --bootloader grub-efi \
     --debian-installer none \
