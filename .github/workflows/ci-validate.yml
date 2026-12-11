@@ -1,7 +1,7 @@
 # ==============================================================================
 # EonLux Legacy - Workflow de Validacao Estatica (GitHub Actions)
-# Aplica chmod +x no runner (ideal para edicoes via navegador) e executa
-# checagens em scripts shell, hooks, Python e arquivos GRUB2.
+# Atualiza actions/checkout para v6 (Node.js 24) para silenciar warning de
+# depreciacao, aplica chmod +x no runner e executa checagens estaticas.
 # ==============================================================================
 
 name: CI - Validacao EonLux Legacy
@@ -17,9 +17,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Baixa o codigo do repositorio no runner
+      # 1. Baixa o codigo do repositorio no runner (v6 com suporte nativo a Node.js 24)
       - name: Checkout do repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # 2. Instala ferramentas leves de validacao estatica (ShellCheck e Python 3)
       - name: Instalar dependencias de validacao
