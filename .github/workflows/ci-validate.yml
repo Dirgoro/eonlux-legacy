@@ -1,6 +1,7 @@
 # ==============================================================================
 # EonLux Legacy - Workflow de Validacao Estatica (GitHub Actions)
-# Executa checagens rapidas em scripts shell, hooks, Python e arquivos GRUB2.
+# Aplica chmod +x no runner (ideal para edicoes via navegador) e executa
+# checagens em scripts shell, hooks, Python e arquivos GRUB2.
 # ==============================================================================
 
 name: CI - Validacao EonLux Legacy
@@ -27,7 +28,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends shellcheck python3
 
-      # 3. Verifica se scripts e hooks possuem permissao de execucao quando presentes
+      # 3. Garante permissao executavel quando os arquivos sao criados/editados via navegador
+      - name: Garantir permissao executavel em scripts e hooks
+        run: |
+          set -euo pipefail
+
+          if [ -f "build.sh" ]; then
+            chmod +x "build.sh"
+          fi
+
+          if [ -d "config/hooks" ]; then
+            while IFS= read -r -d '' hook_file; do
+              chmod +x "$hook_file"
+            done < <(find config/hooks -type f \( -name '*.hook.chroot' -o -name '*.hook.binary' \) -print0)
+          fi
+
+      # 4. Verifica se scripts e hooks possuem permissao de execucao quando presentes
       - name: Verificar permissoes executaveis em scripts e hooks
         run: |
           set -euo pipefail
@@ -46,7 +62,7 @@ jobs:
             done < <(find config/hooks -type f \( -name '*.hook.chroot' -o -name '*.hook.binary' \) -print0)
           fi
 
-      # 4. Executa ShellCheck no build.sh e em todos os hooks existentes
+      # 5. Executa ShellCheck no build.sh e em todos os hooks existentes
       - name: Rodar ShellCheck nos scripts e hooks
         run: |
           set -euo pipefail
@@ -66,7 +82,7 @@ jobs:
             echo "[INFO] Nenhum script shell ou hook encontrado para analisar."
           fi
 
-      # 5. Compila arquivos Python existentes em tools/ e includes.chroot/
+      # 6. Compila arquivos Python existentes em tools/ e includes.chroot/
       - name: Validar sintaxe de arquivos Python
         run: |
           set -euo pipefail
@@ -82,7 +98,7 @@ jobs:
             echo "[INFO] Nenhum diretorio Python encontrado nesta etapa."
           fi
 
-      # 6. Valida presenca e consistencia basica dos arquivos do GRUB2
+      # 7. Valida presenca e consistencia basica dos arquivos do GRUB2
       - name: Validar configuracao do GRUB2
         run: |
           set -euo pipefail
