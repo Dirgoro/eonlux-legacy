@@ -1,75 +1,106 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EonLux Legacy - Hook Binario do GRUB2 (095)
-# Ajusta tema centralizado, deteccao dinamica de kernel/initrd e 'quiet splash'
-# na arvore binaria gerada pelo live-build antes da criacao da ISO.
+# EonLux Legacy - Hook Binario de Ajuste do GRUB2 (095)
+# Copia o tema centralizado, gera pixmaps de selecao de alto contraste,
+# vincula eonlux-legacy-logo.png quando presente e detecta kernel/initrd.
 # ==============================================================================
 
 set -euo pipefail
 
-GRUB_BASE_DIR="boot/grub"
-THEME_SRC="config/includes.chroot/etc/eonlux/grub/theme.txt"
-THEME_DEST_DIR="${GRUB_BASE_DIR}/themes/eonlux-legacy"
+THEME_SRC="config/includes.chroot/etc/eonlux/grub"
+BRANDING_LOGO="config/includes.chroot/etc/eonlux/branding/eonlux-legacy-logo.png"
+BINARY_GRUB_DIR="binary/boot/grub"
+THEME_DEST="${BINARY_GRUB_DIR}/themes/eonlux-legacy"
+GRUB_CFG="${BINARY_GRUB_DIR}/grub.cfg"
 
-# 1. Verifica se a estrutura do GRUB existe na arvore binaria atual
-if [ ! -d "$GRUB_BASE_DIR" ]; then
-    echo "[AVISO] Diretorio $GRUB_BASE_DIR nao encontrado; ignorando hook GRUB."
-    exit 0
+# 1. Prepara o diretorio do tema na imagem binaria e copia o theme.txt
+mkdir -p "$THEME_DEST"
+if [ -f "${THEME_SRC}/theme.txt" ]; then
+    cp -f "${THEME_SRC}/theme.txt" "${THEME_DEST}/theme.txt"
 fi
 
-# 2. Copia o tema centralizado e eventuais assets para o diretorio do GRUB na ISO
-mkdir -p "$THEME_DEST_DIR"
-if [ -f "$THEME_SRC" ]; then
-    cp -f "$THEME_SRC" "${THEME_DEST_DIR}/theme.txt"
+# 2. Copia eonlux-legacy-logo.png se ja tiver sido enviado em branding/
+if [ -f "$BRANDING_LOGO" ]; then
+    cp -f "$BRANDING_LOGO" "${THEME_DEST}/eonlux-legacy-logo.png"
+    echo "[OK] Logo oficial copiado para ${THEME_DEST}/eonlux-legacy-logo.png"
 fi
 
-if [ -d "config/includes.chroot/etc/eonlux/grub/assets" ]; then
-    cp -rf config/includes.chroot/etc/eonlux/grub/assets/* "${THEME_DEST_DIR}/" 2>/dev/null || true
-fi
-
-# 3. Localiza dinamicamente kernels (vmlinuz*) e initrds (initrd*) presentes na midia
-mapfile -t KERNELS < <(find boot -maxdepth 3 -type f -name 'vmlinuz*' | sort -V)
-mapfile -t INITRDS < <(find boot -maxdepth 3 -type f -name 'initrd*' | sort -V)
-
-if [ "${#KERNELS[@]}" -eq 0 ] || [ "${#INITRDS[@]}" -eq 0 ]; then
-    echo "[ERRO] Kernel ou initrd nao localizados na arvore binaria do GRUB." >&2
-    exit 1
-fi
-
-echo "[INFO] Kernels detectados (${#KERNELS[@]}): ${KERNELS[*]}"
-echo "[INFO] Initrd detectados (${#INITRDS[@]}): ${INITRDS[*]}"
-
-# 4. Garante 'quiet splash' e ativacao do tema nos arquivos grub.cfg encontrados
-while IFS= read -r -d '' CFG_FILE; do
-    # Garante que 'quiet' e 'splash' estejam presentes nas linhas linux/linuxefi
-    python3 - "$CFG_FILE" <<'PYEOF'
+# 3. Gera pixmaps PNG leves (4x28 px) para a barra de selecao de alto contraste
+python3 - "$THEME_DEST" <<'PYEOF'
+import os
+import struct
 import sys
+import zlib
 
-path = sys.argv[1]
-with open(path, "r", encoding="utf-8", errors="ignore") as f:
-    lines = f.readlines()
+out_dir = sys.argv[1]
 
-updated = []
-for line in lines:
-    stripped = line.lstrip()
-    if stripped.startswith(("linux ", "linuxefi ")):
-        if "quiet" not in line:
-            line = line.rstrip("\n") + " quiet\n"
-        if "splash" not in line:
-            line = line.rstrip("\n") + " splash\n"
-    updated.append(line)
-
-content = "".join(updated)
-if "/boot/grub/themes/eonlux-legacy/theme.txt" not in content:
-    content = (
-        "insmod gfxterm\n"
-        "insmod png\n"
-        "set theme=/boot/grub/themes/eonlux-legacy/theme.txt\n"
-        "export theme\n\n" + content
+def write_solid_png(filepath, width, height, rgba):
+    raw_rows = b"".join(b"\x00" + (bytes(rgba) * width) for _ in range(height))
+    def chunk(tag, data):
+        return (
+            struct.pack("!I", len(data))
+            + tag
+            + data
+            + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+    ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    png_data = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(raw_rows, 9))
+        + chunk(b"IEND", b"")
     )
+    with open(filepath, "wb") as f:
+        f.write(png_data)
 
-with open(path, "w", encoding="utf-8") as f:
-    f.write(content)
+# Barra de selecao clara de alto contraste (identica a referencia visual)
+for part in ("select_c.png", "select_w.png", "select_e.png"):
+    write_solid_png(os.path.join(out_dir, part), 4, 28, (240, 248, 255, 255))
 PYEOF
-    echo "[OK] Configuracao GRUB atualizada: $CFG_FILE"
-done < <(find "$GRUB_BASE_DIR" -type f -name 'grub.cfg' -print0)
+
+# 4. Detecta dinamicamente kernel e initrd em binary/live (independente de versao)
+KERNEL_PATH=""
+INITRD_PATH=""
+
+if [ -d "binary/live" ]; then
+    KERNEL_FILE=$(find binary/live -maxdepth 1 -type f -name 'vmlinuz*' | sort -V | tail -n 1 || true)
+    INITRD_FILE=$(find binary/live -maxdepth 1 -type f -name 'initrd*' | sort -V | tail -n 1 || true)
+
+    [ -n "$KERNEL_FILE" ] && KERNEL_PATH="/live/$(basename "$KERNEL_FILE")"
+    [ -n "$INITRD_FILE" ] && INITRD_PATH="/live/$(basename "$INITRD_FILE")"
+fi
+
+# 5. Garante que o grub.cfg carregue o tema, use quiet splash e aponte para o kernel
+if [ -f "$GRUB_CFG" ]; then
+    # Injeta suporte grafico e tema no topo do grub.cfg caso ainda nao exista
+    if ! grep -q "themes/eonlux-legacy/theme.txt" "$GRUB_CFG"; then
+        TMP_CFG=$(mktemp)
+        cat <<'EOF' > "$TMP_CFG"
+insmod all_video
+insmod gfxterm
+insmod png
+set gfxmode=1024x768,auto
+terminal_output gfxterm
+set theme=/boot/grub/themes/eonlux-legacy/theme.txt
+export theme
+
+EOF
+        cat "$GRUB_CFG" >> "$TMP_CFG"
+        mv "$TMP_CFG" "$GRUB_CFG"
+    fi
+
+    # Garante parametros quiet splash nas linhas de boot linux
+    sed -i -E '/^[[:space:]]*linux[[:space:]]+/ { /quiet/! s/$/ quiet/; /splash/! s/$/ splash/; }' "$GRUB_CFG"
+
+    # Atualiza caminhos de vmlinuz/initrd se detectados dinamicamente
+    if [ -n "$KERNEL_PATH" ]; then
+        sed -i -E "s|/live/vmlinuz[^[:space:]]*|${KERNEL_PATH}|g" "$GRUB_CFG"
+    fi
+    if [ -n "$INITRD_PATH" ]; then
+        sed -i -E "s|/live/initrd[^[:space:]]*|${INITRD_PATH}|g" "$GRUB_CFG"
+    fi
+
+    echo "[OK] grub.cfg atualizado com tema EonLux Legacy e quiet splash."
+else
+    echo "[INFO] $GRUB_CFG ainda nao existe nesta etapa; tema preparado em $THEME_DEST."
+fi
