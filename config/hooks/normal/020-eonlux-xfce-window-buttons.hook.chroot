@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook de Botoes de Janela do xfwm4 (020)
+# Gera os sprites XPM (Fechar = circulo, Maximizar = triangulo cima,
+# Minimizar = triangulo baixo) com alto contraste para janela e tela cheia.
+# ==============================================================================
+
+set -euo pipefail
+
+THEME_DIR="/usr/share/themes/EonLux-Dark/xfwm4"
+mkdir -p "$THEME_DIR"
+
+# Gera os arquivos XPM usando Python padrao (sem dependencias extras no chroot)
+python3 - "$THEME_DIR" <<'PYEOF'
+import os
+import sys
+
+out_dir = sys.argv[1]
+W, H = 22, 22
+
+def write_xpm(filename, shape, state):
+    # Paleta de alto contraste baseada na identidade EonLux Legacy
+    if state == "active":
+        bg = "#0c1b33"
+        fg = "#00e5ff"
+        ring = "#16325c"
+    elif state == "prelight":
+        bg = "#122647"
+        fg = "#7affff"
+        ring = "#00e5ff"
+    elif state == "pressed":
+        bg = "#00b8d4"
+        fg = "#071120"
+        ring = "#00e5ff"
+    else:  # inactive
+        bg = "#091526"
+        fg = "#56789e"
+        ring = "#122647"
+
+    grid = [["." for _ in range(W)] for _ in range(H)]
+    cx, cy = W / 2.0 - 0.5, H / 2.0 - 0.5
+
+    for y in range(H):
+        for x in range(W):
+            dx = x - cx
+            dy = y - cy
+            dist2 = dx * dx + dy * dy
+
+            # Moldura circular sutil de destaque para visibilidade em qualquer fundo
+            if 64 <= dist2 <= 85:
+                grid[y][x] = "r"
+
+            if shape == "close":
+                # Circulo solido centralizado
+                if dist2 <= 30:
+                    grid[y][x] = "#"
+            elif shape == "maximize":
+                # Triangulo apontando para cima
+                if -5 <= dy <= 4:
+                    half_w = (dy + 5) * 0.65
+                    if abs(dx) <= half_w:
+                        grid[y][x] = "#"
+            elif shape == "minimize":
+                # Triangulo apontando para baixo
+                if -4 <= dy <= 5:
+                    half_w = (5 - dy) * 0.65
+                    if abs(dx) <= half_w:
+                        grid[y][x] = "#"
+
+    lines = [
+        "/* XPM */",
+        f'static char * {filename.replace("-", "_").replace(".", "_")}[] = {{',
+        f'"{W} {H} 3 1",',
+        f'". c {bg}",',
+        f'"r c {ring}",',
+        f'"# c {fg}",',
+    ]
+    for row in grid:
+        lines.append('"' + "".join(row) + '",')
+    lines[-1] = lines[-1].rstrip(",") + "};"
+
+    with open(os.path.join(out_dir, filename), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+states = ["active", "inactive", "prelight", "pressed"]
+
+for st in states:
+    write_xpm(f"close-{st}.xpm", "close", st)
+    write_xpm(f"maximize-{st}.xpm", "maximize", st)
+    write_xpm(f"maximize-toggled-{st}.xpm", "maximize", st)
+    write_xpm(f"hide-{st}.xpm", "minimize", st)
+PYEOF
+
+echo "[OK] Sprites geométricos dos botoes de janela xfwm4 gerados em $THEME_DIR"
