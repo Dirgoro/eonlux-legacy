@@ -45,20 +45,10 @@ jobs:
             python3 \
             imagemagick
 
-      - name: Ajustar parametros de kernel Debian e permissoes de execucao
+      - name: Aplicar permissao de execucao no build.sh e nos hooks
         run: |
           chmod +x build.sh
           find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
-          if [ -d auto ]; then
-            chmod +x auto/*
-          fi
-          # Garante que o live-build use o prefixo de kernel oficial do Debian (linux-image)
-          sed -i 's/--linux-packages[[:space:]]*"linux-generic"/--linux-packages "linux-image"/g' build.sh
-          sed -i 's/--linux-packages[[:space:]]*linux-generic/--linux-packages "linux-image"/g' build.sh
-          if [ -f auto/config ]; then
-            sed -i 's/--linux-packages[[:space:]]*"linux-generic"/--linux-packages "linux-image"/g' auto/config
-            sed -i 's/--linux-packages[[:space:]]*linux-generic/--linux-packages "linux-image"/g' auto/config
-          fi
 
       - name: Executar build da ISO EonLux Legacy
         run: |
