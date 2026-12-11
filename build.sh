@@ -11,11 +11,12 @@ DISTRO_VERSION="1.0"
 DEBIAN_SUITE="trixie"
 ARCH="amd64"
 FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
+FINAL_SHA256="${FINAL_ISO}.sha256"
 
 cleanup_on_error() {
     local exit_code=$?
     if [ "$exit_code" -ne 0 ]; then
-        echo "[ERRO] build.sh interrompido com codigo ${exit_code}. Tentando limpar montagens residuais..."
+        echo "[ERRO] build.sh interrompido com codigo ${exit_code}. Limpando montagens residuais..."
         for mnt in chroot/dev/pts chroot/dev chroot/proc chroot/sys chroot/run; do
             if mountpoint -q "$mnt" 2>/dev/null; then
                 umount -lf "$mnt" 2>/dev/null || true
@@ -40,7 +41,7 @@ deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free n
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
-# 3. Configura o live-build para Debian Trixie amd64
+# 3. Configura o live-build para Debian Trixie amd64 (BIOS/UEFI hibrido + leveza)
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
@@ -69,7 +70,7 @@ lb config \
 echo "[INFO] Iniciando compilacao da ISO..."
 lb build
 
-# 5. Padroniza o nome da ISO final e gera checksum SHA-256
+# 5. Padroniza o nome da ISO final, valida checksum SHA-256 e exibe resumo
 GENERATED_ISO=$(find . -maxdepth 1 -type f -name "live-image-${ARCH}*.iso" | head -n 1 || true)
 
 if [ -n "$GENERATED_ISO" ] && [ "$GENERATED_ISO" != "./${FINAL_ISO}" ]; then
@@ -77,9 +78,11 @@ if [ -n "$GENERATED_ISO" ] && [ "$GENERATED_ISO" != "./${FINAL_ISO}" ]; then
 fi
 
 if [ -f "$FINAL_ISO" ]; then
-    sha256sum "$FINAL_ISO" > "${FINAL_ISO}.sha256"
+    sha256sum "$FINAL_ISO" > "$FINAL_SHA256"
+    sha256sum -c "$FINAL_SHA256"
     echo "[OK] ISO gerada com sucesso: ${FINAL_ISO}"
-    echo "[OK] Checksum gerado: ${FINAL_ISO}.sha256"
+    echo "[OK] Checksum SHA-256 verificado: ${FINAL_SHA256}"
+    ls -lh "$FINAL_ISO" "$FINAL_SHA256"
 else
     echo "[ERRO] Falha ao localizar a imagem ISO final."
     exit 1
