@@ -1,0 +1,17 @@
+# ==============================================================================
+# EonLux Legacy - Pacotes Exclusivos do Modo Live
+# Garante exclusao de CUPS e clientes de e-mail na imagem live.
+# ==============================================================================
+
+# 1. Ferramentas uteis durante o teste em sessao live
+less
+vim-tiny
+
+# 2. Exclusao explicita de CUPS na ISO live (drivers apenas na instalacao em disco)
+cups-
+cups-client-
+cups-daemon-
+
+# 3. Exclusao explicita de clientes de e-mail na ISO live
+thunderbird-
+claws-mail-
