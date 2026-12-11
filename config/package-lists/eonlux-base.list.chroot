@@ -1,62 +1,32 @@
-# ==============================================================================
-# EonLux Legacy - Lista de Pacotes Base (Debian 13 Trixie amd64)
-# Foco em leveza (1 GB - 2 GB RAM), sessao live funcional e suporte GTK3.
-# ==============================================================================
-
-# 1. Kernel e Sistema Live Essencial
+# Base do sistema e sessao live (Debian 13 Trixie amd64)
 linux-image-amd64
 live-boot
 live-config
 live-config-systemd
-systemd-sysv
 sudo
-dbus-x11
-
-# 2. Gestao de Privilegios (substitutos oficiais do policykit-1 no Debian Trixie)
 polkitd
 pkexec
+dbus
+ca-certificates
+python3
 
-# 3. Otimizacao de Memoria para Hardware Legado
-zram-tools
-
-# 4. Servidor Grafico, Boot Splash e Gerenciador de Login
+# Ambiente XFCE enxuto + gerenciador de arquivos Thunar + LightDM
 xorg
-xserver-xorg-video-all
-xserver-xorg-input-all
-plymouth
-plymouth-themes
-lightdm
-lightdm-gtk-greeter
-
-# 5. Ambiente XFCE Enxuto e Gerenciador de Arquivos Thunar
+xserver-xorg-video-fbdev
+xserver-xorg-video-vesa
+xfwm4
 xfce4-session
 xfce4-panel
 xfce4-settings
 xfce4-terminal
-xfwm4
-xfdesktop4
-xfce4-notifyd
 thunar
 thunar-volman
-gvfs
-gvfs-backends
-tumbler
-exo-utils
-
-# 6. Rede, Som e Utilitarios Essenciais do Sistema
-network-manager
-network-manager-applet
-wpasupplicant
-pipewire-audio
-pavucontrol
-xdg-utils
-xdg-user-dirs
-fonts-dejavu-core
+lightdm
+lightdm-gtk-greeter
 adwaita-icon-theme
+gnome-themes-extra
 
-# 7. Suporte para Ferramentas Exclusivas EonLux (Python 3 + GTK3)
-python3
-python3-gi
-python3-gi-cairo
-gir1.2-gtk-3.0
-gir1.2-glib-2.0
+# Rede e suporte a Flatpak / utilitarios leves
+network-manager
+flatpak
+zstd
