@@ -1,0 +1,24 @@
+# ==============================================================================
+# EonLux Legacy - Tema xfwm4 (EonLux-Dark)
+# Alto contraste em azul-marinho escuro e ciano para modo janela e tela cheia.
+# ==============================================================================
+
+active_text_color=#e6f1ff
+inactive_text_color=#7b96b8
+
+active_color_1=#0c1b33
+active_color_2=#071120
+inactive_color_1=#091526
+inactive_color_2=#060e1a
+
+active_border_color=#00e5ff
+inactive_border_color=#1b3866
+
+title_shadow_active=false
+title_shadow_inactive=false
+
+button_offset=6
+button_spacing=6
+full_width_title=true
+maximized_offset=0
+show_app_icon=false
