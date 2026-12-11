@@ -1,6 +1,6 @@
 # ==============================================================================
 # EonLux Legacy - Pacotes Base do Sistema (Chroot)
-# Base Debian + XFCE leve + Thunar + Plymouth + LightDM + Flatpak + GTK3.
+# Base Debian + XFCE leve + Thunar + Plymouth + LightDM + Flatpak + GTK3 + zram.
 # ==============================================================================
 
 # 1. Suporte ao ambiente Live e utilitarios essenciais
@@ -15,7 +15,10 @@ policykit-1
 network-manager
 network-manager-gnome
 
-# 2. Servidor Grafico e Ambiente XFCE + Thunar (sem bloatware)
+# 2. Gerenciamento de memoria comprimida em RAM (zram)
+zram-tools
+
+# 3. Servidor Grafico e Ambiente XFCE + Thunar (sem bloatware)
 xorg
 xfwm4
 xfdesktop4
@@ -30,18 +33,18 @@ gvfs
 gvfs-backends
 fonts-dejavu
 
-# 3. Loading e Tela de Login (2 telas: Plymouth -> LightDM GTK Greeter)
+# 4. Loading e Tela de Login (2 telas: Plymouth -> LightDM GTK Greeter)
 plymouth
 plymouth-themes
 lightdm
 lightdm-gtk-greeter
 
-# 4. Suporte nativo a Flatpak
+# 5. Suporte nativo a Flatpak
 flatpak
 xdg-desktop-portal
 xdg-desktop-portal-gtk
 
-# 5. Base de execucao para utilitarios exclusivos em Python/GTK3
+# 6. Base de execucao para utilitarios exclusivos em Python/GTK3
 python3
 python3-gi
 gir1.2-gtk-3.0
