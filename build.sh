@@ -1,68 +1,56 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# EonLux Legacy - Script Orquestrador de Build (live-build)
-# Executa a configuracao e compilacao da ISO a partir de config/eonlux-release.env
+# EonLux Legacy - Script Principal de Compilacao da ISO (live-build)
+# Base: Debian 13 (Trixie) amd64 | Foco: Hardware Legado (1 GB - 2 GB RAM)
 # ==============================================================================
 
 set -euo pipefail
 
-# 1. Localiza a raiz do repositorio independentemente de onde o script for chamado
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+DISTRO_NAME="eonlux-legacy"
+DISTRO_VERSION="1.0"
+DEBIAN_SUITE="trixie"
+ARCH="amd64"
 
-ENV_FILE="config/eonlux-release.env"
+echo "[INFO] Configurando ambiente live-build para ${DISTRO_NAME} ${DISTRO_VERSION} (${DEBIAN_SUITE}/${ARCH})..."
 
-# 2. Verifica e carrega as variaveis centrais da release
-if [ ! -f "$ENV_FILE" ]; then
-    echo "[ERRO] Arquivo de configuracao nao encontrado: $ENV_FILE" >&2
-    exit 1
+# 1. Garante permissao de execucao em todos os hooks antes do lb config/build
+if [ -d "config/hooks" ]; then
+    find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-set -a
-# shellcheck source=config/eonlux-release.env
-source "$ENV_FILE"
-set +a
-
-# 3. Valida variaveis obrigatorias antes de invocar o live-build
-: "${DEBIAN_SUITE:?Variavel DEBIAN_SUITE nao definida em $ENV_FILE}"
-: "${DEBIAN_ARCH:?Variavel DEBIAN_ARCH nao definida em $ENV_FILE}"
-: "${DEBIAN_ARCHIVE_AREAS:?Variavel DEBIAN_ARCHIVE_AREAS nao definida em $ENV_FILE}"
-: "${EONLUX_ISO_PREFIX:?Variavel EONLUX_ISO_PREFIX nao definida em $ENV_FILE}"
-: "${EONLUX_VERSION:?Variavel EONLUX_VERSION nao definida em $ENV_FILE}"
-
-echo "[INFO] Configurando live-build para Debian '${DEBIAN_SUITE}' (${DEBIAN_ARCH})..."
-
-# 4. Executa o lb config usando os parametros centralizados
+# 2. Configura o live-build para Debian Trixie amd64 (sem pacotes Ubuntu)
 lb config \
-    --architectures "${DEBIAN_ARCH}" \
+    --mode debian \
     --distribution "${DEBIAN_SUITE}" \
-    --parent-distribution "${DEBIAN_SUITE}" \
-    --archive-areas "${DEBIAN_ARCHIVE_AREAS}" \
-    --parent-archive-areas "${DEBIAN_ARCHIVE_AREAS}" \
-    --mirror-bootstrap "${DEBIAN_MIRROR_BOOTSTRAP}" \
-    --mirror-chroot "${DEBIAN_MIRROR_CHROOT}" \
-    --mirror-chroot-security "${DEBIAN_MIRROR_CHROOT_SECURITY}" \
-    --mirror-binary "${DEBIAN_MIRROR_BINARY}" \
+    --architectures "${ARCH}" \
+    --linux-flavours "${ARCH}" \
+    --linux-packages "linux-image" \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --binary-images iso-hybrid \
+    --bootloaders "grub-pc,grub-efi" \
     --debian-installer none \
-    --iso-application "${EONLUX_DIST_NAME}" \
-    --iso-publisher "${EONLUX_DIST_NAME}" \
-    --iso-volume "EONLUX_${DEBIAN_SUITE^^}"
+    --apt-recommends false \
+    --apt-indices false \
+    --memtest none \
+    --iso-application "EonLux Legacy" \
+    --iso-publisher "EonLux Project" \
+    --iso-volume "EONLUX_LEGACY"
 
-echo "[INFO] Iniciando lb build..."
-
-# 5. Compila a imagem do sistema e gera a ISO
+# 3. Inicia a construcao da imagem ISO
+echo "[INFO] Iniciando compilacao da ISO..."
 lb build
 
-# 6. Localiza a ISO gerada, padroniza o nome final e cria o checksum SHA-256
-GENERATED_ISO="$(ls -1 live-image-"${DEBIAN_ARCH}".hybrid.iso 2>/dev/null || true)"
-FINAL_ISO="${EONLUX_ISO_PREFIX}-${DEBIAN_SUITE}-${EONLUX_VERSION}-${DEBIAN_ARCH}.iso"
+# 4. Renomeia a ISO gerada para o padrao oficial se necessario
+GENERATED_ISO=$(find . -maxdepth 1 -type f -name "live-image-${ARCH}*.iso" | head -n 1 || true)
+FINAL_ISO="${DISTRO_NAME}-${DISTRO_VERSION}-${ARCH}.iso"
 
-if [ -n "$GENERATED_ISO" ] && [ -f "$GENERATED_ISO" ]; then
+if [ -n "$GENERATED_ISO" ] && [ "$GENERATED_ISO" != "./${FINAL_ISO}" ]; then
     mv -f "$GENERATED_ISO" "$FINAL_ISO"
-    sha256sum "$FINAL_ISO" > "${FINAL_ISO}.sha256"
-    echo "[SUCESSO] Imagem gerada: $FINAL_ISO"
-    echo "[SUCESSO] Checksum gerado: ${FINAL_ISO}.sha256"
+fi
+
+if [ -f "$FINAL_ISO" ]; then
+    echo "[OK] ISO gerada com sucesso: ${FINAL_ISO}"
 else
-    echo "[ERRO] Nenhuma imagem ISO esperada foi encontrada apos o lb build." >&2
+    echo "[ERRO] Falha ao localizar a imagem ISO final."
     exit 1
 fi
