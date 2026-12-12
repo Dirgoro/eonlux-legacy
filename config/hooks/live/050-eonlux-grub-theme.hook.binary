@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ==============================================================================
-# EonLux Legacy - Hook Binario Unico do Tema Grafico e Kernel do GRUB2
-# Prioriza o background.png enviado em config/bootloaders/grub-pc/themes/eonlux-legacy/
+# EonLux Legacy - Hook Binario do Bootloader GRUB2
+# Puxa o logo oficial, aplica background.png e gera a caixa central do menu.
 # ==============================================================================
 
 import shutil
@@ -25,6 +25,10 @@ LOGO_CANDIDATES = [
     Path("chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
     Path("config/includes.chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
     Path("chroot/usr/share/eonlux-legacy/greeter/eonlux-legacy-logo.png"),
+    Path("config/includes.chroot/usr/share/eonlux-legacy/greeter/eonlux-legacy-logo.png"),
+    Path("chroot/usr/share/icons/hicolor/256x256/apps/eonlux-legacy.png"),
+    Path("config/includes.chroot/usr/share/icons/hicolor/256x256/apps/eonlux-legacy.png"),
+    SRC_THEME_DIR / "logo.png",
 ]
 
 FONT_CANDIDATES = [
@@ -52,76 +56,66 @@ def ensure_assets() -> None:
     THEME_DIR.mkdir(parents=True, exist_ok=True)
     (GRUB_DIR / "fonts").mkdir(parents=True, exist_ok=True)
 
-    # Remove residuo antigo de background.jpeg se houver na pasta final
     old_jpeg = THEME_DIR / "background.jpeg"
     if old_jpeg.exists():
         old_jpeg.unlink()
 
-    # 1. Copia a fonte unicode.pf2 do GRUB2
+    # 1. Fonte unicode.pf2
     for font_src in FONT_CANDIDATES:
         if font_src.is_file():
             shutil.copy2(font_src, GRUB_DIR / "fonts" / "unicode.pf2")
             break
 
-    # 2. Prepara o logo oficial (160x160 com fundo transparente)
+    # 2. Puxa o logo oficial (168x168 com transparencia)
     logo_dst = THEME_DIR / "logo.png"
     logo_found = next((p for p in LOGO_CANDIDATES if p.is_file()), None)
     if logo_found:
+        print(f"[INFO] Logo oficial encontrado em: {logo_found}")
         run_magick([
             str(logo_found),
             "-background", "none",
-            "-resize", "160x160",
+            "-resize", "168x168",
             "-gravity", "center",
-            "-extent", "160x160",
+            "-extent", "168x168",
             f"PNG32:{logo_dst}",
         ])
     else:
+        print("[WARN] Logo oficial nao encontrado nos candidatos; gerando logo de contingencia.")
         run_magick([
-            "-size", "160x160",
+            "-size", "168x168",
             "xc:none",
             "-fill", "#1a75ff",
-            "-draw", "circle 80,80 80,18",
+            "-draw", "circle 84,84 84,18",
             f"PNG32:{logo_dst}",
         ])
 
-    # 3. Usa o background.png enviado pelo usuario (ou gera fallback apenas se ausente)
+    # 3. Aplica o background.png enviado (1024x768)
     bg_dst = THEME_DIR / "background.png"
     bg_found = next((p for p in BG_CANDIDATES if p.is_file()), None)
     if bg_found:
-        print(f"[INFO] Usando background enviado: {bg_found}")
+        print(f"[INFO] Usando background: {bg_found}")
         run_magick([
             str(bg_found),
             "-resize", "1024x768!",
             f"PNG24:{bg_dst}",
         ])
     else:
-        print("[WARN] Nenhum background.png encontrado; gerando fundo padrao de contingencia.")
+        print("[WARN] background.png nao encontrado; gerando fundo azul-marinho padrao.")
         run_magick([
             "-size", "1024x768",
             "xc:#050d1a",
-            "-fill", "none",
-            "-stroke", "#12428c",
-            "-strokewidth", "2",
-            "-draw", "circle 20,20 155,20",
-            "-draw", "circle 990,740 845,740",
-            "-stroke", "#00b8ff",
-            "-strokewidth", "3",
-            "-draw", "line 0,14 1024,14",
-            "-fill", "#00e5ff",
-            "-stroke", "none",
-            "-draw", "ellipse 512,14 260,4 0,360",
             f"PNG24:{bg_dst}",
         ])
 
-    # 4. Gera a caixa centralizada (500x290) com borda azul e linha divisoria abaixo do titulo
+    # 4. Gera a caixa centralizada (500x300) com borda azul e divisor abaixo do titulo
     frame_dst = THEME_DIR / "menu_frame.png"
     run_magick([
-        "-size", "500x290",
+        "-size", "500x300",
         "xc:#07142b",
         "-fill", "none",
         "-stroke", "#1b69de",
         "-strokewidth", "2",
-        "-draw", "rectangle 1,1 498,288",
+        "-draw", "rectangle 1,1 498,298",
         "-draw", "line 2,44 497,44",
         f"PNG32:{frame_dst}",
     ])
