@@ -51,7 +51,10 @@ jobs:
 
       - name: Saneamento preventivo e permissoes de execucao
         run: |
-          chmod +x build.sh
+          if [ -f build.sh ]; then
+            chmod +x build.sh
+          fi
+
           if [ -d config/hooks ]; then
             find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
           fi
