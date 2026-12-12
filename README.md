@@ -47,11 +47,13 @@
    ```bash
    sha256sum -c eonlux-legacy-1.0-amd64.iso.sha256
    ```
-4. **Teste em máquina virtual:** Inicie a ISO em uma máquina virtual (como VMware Workstation ou VirtualBox) configurada com **1 GB a 2 GB de RAM**, testando o menu do GRUB2, o login/sessão XFCE e o consumo de memória (`free -h`, `zramctl` e `systemctl --failed`).
+4. **Teste em máquina virtual:** Inicie a ISO em uma máquina virtual (como VMware Workstation ou VirtualBox) configurada com **1 GB a 2 GB de RAM**,
+testando o menu do GRUB2, o login/sessão XFCE e o consumo de memória (`free -h`, `zramctl` e `systemctl --failed`).
 
 ## Status Atual do Projeto
 
-* **Bootloader GRUB2:** Configuração em fonte única (`config/bootloaders/grub-pc/`), tema `eonlux-legacy` com `background.png` e logótipo oficial, resolução dinâmica de `/live/vmlinuz*` e `/live/initrd*` no hook binário e parâmetros `quiet loglevel=3 systemd.show_status=false` para transição limpa.
+* **Bootloader GRUB2:** Configuração em fonte única (`config/bootloaders/grub-pc/`), tema `eonlux-legacy` com `background.png` e logótipo oficial,
+* resolução dinâmica de `/live/vmlinuz*` e `/live/initrd*` no hook binário e parâmetros `quiet loglevel=3 systemd.show_status=false` para transição limpa.
 * **Sessão e ambiente XFCE:** Ajustes de autenticação/autologin do usuário `user` com senha fixa e refino visual da área de trabalho XFCE (wallpaper oficial, posicionamento dos botões de janela e limpeza de itens indesejados no menu).
 
 ## Autor e Licença
