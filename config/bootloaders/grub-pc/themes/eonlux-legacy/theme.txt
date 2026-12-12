@@ -1,4 +1,4 @@
-# EonLux Legacy 1.0 - GRUB2 Theme
+# EonLux Legacy 1.0 - GRUB2 Theme (Baseado no modelo Bootloader_2.jpg)
 desktop-image: "background.png"
 desktop-color: "#050d1a"
 
@@ -11,28 +11,28 @@ terminal-width: "100%"
 terminal-height: "100%"
 terminal-border: "0"
 
-# Logo oficial do sistema centralizado acima da caixa
+# Logo oficial puxado e centralizado acima da caixa do menu
 + image {
-    left = 50%-80
-    top = 9%
-    width = 160
-    height = 160
+    left = 50%-84
+    top = 8%
+    width = 168
+    height = 168
     file = "logo.png"
 }
 
-# Moldura principal do menu centralizada sobre o fundo
+# Caixa centralizada com borda azul e linha divisoria abaixo do titulo
 + image {
     left = 50%-250
-    top = 35%
+    top = 34%
     width = 500
-    height = 295
+    height = 300
     file = "menu_frame.png"
 }
 
-# Titulo dentro da parte superior da caixa
+# Cabecalho dentro da caixa do menu
 + label {
     left = 50%-240
-    top = 35%+10
+    top = 34%+10
     width = 480
     height = 28
     align = "center"
@@ -40,12 +40,12 @@ terminal-border: "0"
     text = "EonLux Legacy 1.0"
 }
 
-# Lista de opcoes do menu abaixo da linha divisoria
+# Lista de opcoes de boot / instalacao / utilitarios abaixo do divisor
 + boot_menu {
     left = 50%-242
-    top = 35%+54
+    top = 34%+54
     width = 484
-    height = 230
+    height = 232
     item_color = "#d6e6ff"
     selected_item_color = "#050d1a"
     item_height = 28
