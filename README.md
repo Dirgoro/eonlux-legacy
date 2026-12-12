@@ -23,7 +23,6 @@ Desenvolvida tendo como principal hardware de referência o *Acer Aspire D260* (
 ### 🛠️ Aplicativos Exclusivos
 *   **Eonlux Care Center:** Central de controle para gerenciar o sistema e limpar arquivos temporários.
 *   **Eonlux Safe Guard:** Ferramenta de segurança e privacidade integrada.
-*   **Eonlux Store:** Gerenciador de pacotes simplificado.
 *   **Eonlux Shell:** Terminal customizado com visual moderno.
 
 <!-- 
