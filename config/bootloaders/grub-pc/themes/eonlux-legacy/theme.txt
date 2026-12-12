@@ -1,0 +1,69 @@
+# EonLux Legacy 1.0 - GRUB2 Theme
+desktop-image: "background.png"
+desktop-color: "#050d1a"
+
+title-text: ""
+terminal-box: "box_*.png"
+terminal-font: "Unknown Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
+# Logo oficial do sistema centralizado acima da caixa
++ image {
+    left = 50%-80
+    top = 11%
+    width = 160
+    height = 160
+    file = "logo.png"
+}
+
+# Moldura principal do menu centralizado
++ image {
+    left = 50%-250
+    top = 36%
+    width = 500
+    height = 290
+    file = "menu_frame.png"
+}
+
+# Titulo dentro da parte superior da caixa
++ label {
+    left = 50%-240
+    top = 37%+6
+    width = 480
+    height = 28
+    align = "center"
+    color = "#e8f2ff"
+    text = "EonLux Legacy 1.0"
+}
+
+# Lista de opcoes do menu abaixo da linha divisoria
++ boot_menu {
+    left = 50%-242
+    top = 36%+54
+    width = 484
+    height = 224
+    item_color = "#d6e6ff"
+    selected_item_color = "#050d1a"
+    item_height = 28
+    item_padding = 8
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    selected_item_pixmap_style = "select_*.png"
+}
+
+# Rodape inferior centralizado
++ label {
+    left = 50%-240
+    top = 92%
+    width = 480
+    height = 28
+    align = "center"
+    color = "#e8f2ff"
+    text = "EonLux Legacy 1.0"
+}
