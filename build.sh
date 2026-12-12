@@ -2,7 +2,7 @@
 # ==============================================================================
 # EonLux Legacy - Script Principal de Compilacao da ISO (live-build)
 # Base: Debian 13 (Trixie) amd64 + XFCE | Foco: Hardware Legado (1 GB - 2 GB RAM)
-# Suporte hibrido: BIOS (grub-pc) + UEFI (grub-efi)
+# Bootloader hibrido: BIOS (grub-pc) + UEFI (grub-efi)
 # ==============================================================================
 
 set -euo pipefail
@@ -36,7 +36,7 @@ if [ -d "config/hooks" ]; then
     find config/hooks -type f \( -name "*.hook.chroot" -o -name "*.hook.binary" \) -exec chmod +x {} +
 fi
 
-# 2. Garante que arquivos de configuracao do GRUB2 usem quiet loglevel=3 se existirem
+# 2. Normaliza parametros de boot nos arquivos do bootloader se existirem
 if [ -d "config/bootloaders" ]; then
     find config/bootloaders -type f \( -name "*.cfg" -o -name "*.conf" \) -exec sed -i -E 's/\b(quiet|splash|loglevel=[0-9]+)\b//g; s/  +/ /g' {} +
     find config/bootloaders -type f -name "*.cfg" -exec sed -i -E 's/(linux(\.c32|efi)?[[:space:]]+[^[:space:]]+[^#]*)/\1 quiet loglevel=3/g' {} +
@@ -50,7 +50,7 @@ deb http://deb.debian.org/debian ${DEBIAN_SUITE}-updates main contrib non-free n
 EOF
 cp -f config/archives/eonlux-security.list.chroot config/archives/eonlux-security.list.binary
 
-# 4. Configura o live-build para Debian Trixie amd64 com boot hibrido e console silencioso
+# 4. Configura o live-build com boot hibrido (BIOS grub-pc + UEFI grub-efi)
 lb config \
     --mode debian \
     --distribution "${DEBIAN_SUITE}" \
