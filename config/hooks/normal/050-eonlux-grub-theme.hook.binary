@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# ==============================================================================
+# EonLux Legacy - Hook Binario Unico do Tema Grafico do GRUB2 (BIOS + UEFI)
+# Fonte unica em config/bootloaders/grub-pc/ aplicada a ambos os modos de boot.
+# ==============================================================================
+
+import shutil
+import subprocess
+from pathlib import Path
+
+SRC_BOOTLOADER_DIR = Path("config/bootloaders/grub-pc")
+GRUB_DIR = Path("binary/boot/grub")
+THEME_DIR = GRUB_DIR / "themes" / "eonlux-legacy"
+
+LOGO_CANDIDATES = [
+    Path("chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
+    Path("config/includes.chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
+    Path("chroot/usr/share/eonlux-legacy/greeter/eonlux-legacy-logo.png"),
+]
+
+FONT_CANDIDATES = [
+    Path("/usr/share/grub/unicode.pf2"),
+    Path("chroot/usr/share/grub/unicode.pf2"),
+]
+
+
+def run_magick(args: list[str]) -> None:
+    cmd = "magick" if shutil.which("magick") else "convert"
+    subprocess.run([cmd, *args], check=True)
+
+
+def ensure_assets() -> None:
+    THEME_DIR.mkdir(parents=True, exist_ok=True)
+    (GRUB_DIR / "fonts").mkdir(parents=True, exist_ok=True)
+
+    # 1. Copia a fonte unicode.pf2 do GRUB2
+    for font_src in FONT_CANDIDATES:
+        if font_src.is_file():
+            shutil.copy2(font_src, GRUB_DIR / "fonts" / "unicode.pf2")
+            break
+
+    # 2. Prepara o logo oficial (160x160 com fundo transparente)
+    logo_dst = THEME_DIR / "logo.png"
+    logo_found = next((p for p in LOGO_CANDIDATES if p.is_file()), None)
+    if logo_found:
+        run_magick([
+            str(logo_found),
+            "-background", "none",
+            "-resize", "160x160",
+            "-gravity", "center",
+            "-extent", "160x160",
+            f"PNG32:{logo_dst}",
+        ])
+    else:
+        run_magick([
+            "-size", "160x160",
+            "xc:none",
+            "-fill", "#1a75ff",
+            "-draw", "circle 80,80 80,18",
+            f"PNG32:{logo_dst}",
+        ])
+
+    # 3. Gera o fundo 1024x768 azul-marinho profundo com feixe ciano superior e arcos sutis
+    bg_dst = THEME_DIR / "background.png"
+    run_magick([
+        "-size", "1024x768",
+        "xc:#050d1a",
+        "-fill", "none",
+        "-stroke", "#12428c",
+        "-strokewidth", "2",
+        "-draw", "circle 20,20 155,20",
+        "-draw", "circle 990,740 845,740",
+        "-stroke", "#00b8ff",
+        "-strokewidth", "3",
+        "-draw", "line 0,14 1024,14",
+        "-fill", "#00e5ff",
+        "-stroke", "none",
+        "-draw", "ellipse 512,14 260,4 0,360",
+        f"PNG24:{bg_dst}",
+    ])
+
+    # 4. Gera a caixa centralizada (500x290) com borda azul e linha divisoria abaixo do titulo
+    frame_dst = THEME_DIR / "menu_frame.png"
+    run_magick([
+        "-size", "500x290",
+        "xc:#07142b",
+        "-fill", "none",
+        "-stroke", "#1b69de",
+        "-strokewidth", "2",
+        "-draw", "rectangle 1,1 498,288",
+        "-draw", "line 2,44 497,44",
+        f"PNG32:{frame_dst}",
+    ])
+
+    # 5. Gera o destaque branco solido para o item selecionado
+    sel_dst = THEME_DIR / "select_c.png"
+    run_magick([
+        "-size", "484x28",
+        "xc:#ffffff",
+        f"PNG32:{sel_dst}",
+    ])
+
+
+def sync_single_source_theme() -> None:
+    theme_src = SRC_BOOTLOADER_DIR / "themes" / "eonlux-legacy" / "theme.txt"
+    grub_cfg_src = SRC_BOOTLOADER_DIR / "grub.cfg"
+
+    if theme_src.is_file():
+        shutil.copy2(theme_src, THEME_DIR / "theme.txt")
+
+    if grub_cfg_src.is_file():
+        shutil.copy2(grub_cfg_src, GRUB_DIR / "grub.cfg")
+
+    # Garante que qualquer grub.cfg stub em binary/EFI carregue o /boot/grub/grub.cfg principal
+    efi_root = Path("binary/EFI")
+    if efi_root.is_dir():
+        for efi_cfg in efi_root.rglob("grub.cfg"):
+            efi_cfg.write_text(
+                'search --file --set=root /boot/grub/grub.cfg\n'
+                'set prefix=($root)/boot/grub\n'
+                'configfile /boot/grub/grub.cfg\n',
+                encoding="utf-8",
+            )
+
+
+def main() -> None:
+    ensure_assets()
+    sync_single_source_theme()
+    print("[OK] 050-eonlux-grub-theme.hook.binary aplicado a partir de fonte unica.")
+
+
+if __name__ == "__main__":
+    main()
