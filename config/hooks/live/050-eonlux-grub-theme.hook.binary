@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # ==============================================================================
-# EonLux Legacy - Hook Binario do Bootloader GRUB2
-# Puxa o logo oficial, aplica background.png e gera a caixa central do menu.
+# EonLux Legacy - Hook Binario Unico do Tema Grafico e Kernel do GRUB2
+# Prioriza o background.png enviado, puxa o logo oficial e resolve kernel/initrd.
 # ==============================================================================
 
 import shutil
@@ -22,6 +22,8 @@ BG_CANDIDATES = [
 ]
 
 LOGO_CANDIDATES = [
+    Path("config/includes.chroot/usr/share/pixmaps/eonlux-legacy-logo.png"),
+    Path("chroot/usr/share/pixmaps/eonlux-legacy-logo.png"),
     Path("chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
     Path("config/includes.chroot/usr/share/eonlux-legacy/eonlux-legacy-logo.png"),
     Path("chroot/usr/share/eonlux-legacy/greeter/eonlux-legacy-logo.png"),
