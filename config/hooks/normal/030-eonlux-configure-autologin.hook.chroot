@@ -1,47 +1,77 @@
 #!/usr/bin/env bash
+# ==============================================================================
+# EonLux Legacy - Hook de Configuracao de Utilizador, Autologin e LightDM
+# Executado na fase chroot do live-build (config/hooks/normal/*.hook.chroot).
+# ==============================================================================
+
 set -euo pipefail
 
-DEFAULT_USER="user"
-DEFAULT_PASS="eonlux"
+LIVE_USER="user"
+LIVE_PASS="live"
 
-# 1. Cria o grupo nopasswdlogin exigido pelo PAM do LightDM no Debian
-groupadd -f nopasswdlogin
+echo "[INFO] Configurando utilizador '${LIVE_USER}', grupos e LightDM..."
 
-# 2. Cria ou atualiza o usuario padrao e aplica a senha fixa
-if ! id "${DEFAULT_USER}" >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo,netdev,plugdev,video,audio,nopasswdlogin "${DEFAULT_USER}"
+# 1. Garante que o utilizador padrao existe com shell /bin/bash e home criado
+if ! id -u "${LIVE_USER}" >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo,adm,audio,video,plugdev,netdev "${LIVE_USER}"
 else
-    usermod -aG sudo,netdev,plugdev,video,audio,nopasswdlogin "${DEFAULT_USER}"
+    usermod -s /bin/bash "${LIVE_USER}"
 fi
 
-echo "${DEFAULT_USER}:${DEFAULT_PASS}" | chpasswd
-passwd -u "${DEFAULT_USER}" >/dev/null 2>&1 || true
+# 2. Adiciona grupos essenciais existentes no sistema
+for grp in sudo adm cdrom dip plugdev netdev video audio render input bluetooth lpadmin; do
+    if getent group "${grp}" >/dev/null 2>&1; then
+        usermod -aG "${grp}" "${LIVE_USER}"
+    fi
+done
 
-# 3. Configura o arquivo /etc/pam.d/lightdm-autologin para aceitar o grupo nopasswdlogin
-cat <<'EOF' > /etc/pam.d/lightdm-autologin
-#%PAM-1.0
-auth      requisite pam_nologin.so
-auth      required  pam_succeed_if.so user != root quiet_success
-auth      sufficient pam_succeed_if.so user ingroup nopasswdlogin
-@include common-auth
-auth      optional  pam_gnome_keyring.so
-@include common-account
-session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so close
-session   required  pam_limits.so
-@include common-session
-session [success=ok ignore=ignore module_unknown=ignore default=bad] pam_selinux.so open
-session   optional  pam_gnome_keyring.so auto_start
-@include common-password
+# 3. Define palavra-passe fixa e desbloqueia a conta
+echo "${LIVE_USER}:${LIVE_PASS}" | chpasswd
+passwd -u "${LIVE_USER}" >/dev/null 2>&1 || true
+
+# 4. Garante sudo sem senha para o utilizador live
+mkdir -p /etc/sudoers.d
+cat <<EOF > /etc/sudoers.d/90-eonlux-live-user
+${LIVE_USER} ALL=(ALL:ALL) NOPASSWD: ALL
 EOF
+chmod 0440 /etc/sudoers.d/90-eonlux-live-user
 
-# 4. Garante configuracao direta no /etc/lightdm/lightdm.conf.d/
+# 5. Configura o LightDM para autologin limpo na sessao XFCE
 mkdir -p /etc/lightdm/lightdm.conf.d
-cat <<EOF> /etc/lightdm/lightdm.conf.d/90-eonlux-autologin.conf
+cat <<EOF > /etc/lightdm/lightdm.conf.d/50-eonlux-autologin.conf
 [Seat:*]
-autologin-user=${DEFAULT_USER}
+autologin-user=${LIVE_USER}
 autologin-user-timeout=0
-autologin-session=xfce
 user-session=xfce
+greeter-session=lightdm-gtk-greeter
+greeter-hide-users=false
+allow-guest=false
 EOF
 
-chmod 0644 /etc/lightdm/lightdm.conf.d/90-eonlux-autologin.conf
+# 6. Garante permissao no PAM do LightDM para autologin sem falha de autenticacao
+if [ -f /etc/pam.d/lightdm-autologin ]; then
+    if ! grep -q "pam_succeed_if.so user ingroup autologin" /etc/pam.d/lightdm-autologin; then
+        sed -i '/@include common-auth/i auth sufficient pam_succeed_if.so user = '"${LIVE_USER}"' quiet' /etc/pam.d/lightdm-autologin
+    fi
+fi
+
+# 7. Cria o grupo autologin (caso alguma regra do LightDM ou live-config o utilize)
+if ! getent group autologin >/dev/null 2>&1; then
+    groupadd -r autologin
+fi
+usermod -aG autologin "${LIVE_USER}"
+
+# 8. Garante que /etc/skel e copiado e as permissoes de /home/user estao corretas
+mkdir -p "/home/${LIVE_USER}"
+cp -rn /etc/skel/. "/home/${LIVE_USER}/" 2>/dev/null || true
+chown -R "${LIVE_USER}:${LIVE_USER}" "/home/${LIVE_USER}"
+
+# 9. Configura o live-config para nao sobrescrever a palavra-passe ou o utilizador
+mkdir -p /etc/live/config.conf.d
+cat <<EOF > /etc/live/config.conf.d/eonlux-user.conf
+LIVE_USERNAME="${LIVE_USER}"
+LIVE_USER_FULLNAME="EonLux User"
+LIVE_USER_DEFAULT_GROUPS="sudo,adm,cdrom,dip,plugdev,netdev,video,audio,render,input,autologin"
+EOF
+
+echo "[OK] 030-eonlux-configure-autologin.hook.chroot concluido com sucesso."
