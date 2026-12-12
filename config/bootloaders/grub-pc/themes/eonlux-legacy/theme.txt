@@ -14,25 +14,25 @@ terminal-border: "0"
 # Logo oficial do sistema centralizado acima da caixa
 + image {
     left = 50%-80
-    top = 11%
+    top = 9%
     width = 160
     height = 160
     file = "logo.png"
 }
 
-# Moldura principal do menu centralizado
+# Moldura principal do menu centralizada sobre o fundo
 + image {
     left = 50%-250
-    top = 36%
+    top = 35%
     width = 500
-    height = 290
+    height = 295
     file = "menu_frame.png"
 }
 
 # Titulo dentro da parte superior da caixa
 + label {
     left = 50%-240
-    top = 37%+6
+    top = 35%+10
     width = 480
     height = 28
     align = "center"
@@ -43,9 +43,9 @@ terminal-border: "0"
 # Lista de opcoes do menu abaixo da linha divisoria
 + boot_menu {
     left = 50%-242
-    top = 36%+54
+    top = 35%+54
     width = 484
-    height = 224
+    height = 230
     item_color = "#d6e6ff"
     selected_item_color = "#050d1a"
     item_height = 28
@@ -60,7 +60,7 @@ terminal-border: "0"
 # Rodape inferior centralizado
 + label {
     left = 50%-240
-    top = 92%
+    top = 91%
     width = 480
     height = 28
     align = "center"
